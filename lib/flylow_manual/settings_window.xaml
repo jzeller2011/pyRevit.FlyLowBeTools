@@ -1,0 +1,54 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Standards Manual - Settings"
+        Width="620" Height="380" MinWidth="520" MinHeight="340"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False" ResizeMode="CanResize"
+        FontFamily="Segoe UI" FontSize="12"
+        Background="{DynamicResource Bg}"
+        Foreground="{DynamicResource Fg}">
+    <!-- A dialog, so no tagline (docs/ui-standards.md section 4). -->
+    <DockPanel Margin="12,10,12,10">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="SaveButton" Content="Save" IsDefault="True" Style="{DynamicResource AccentButton}"
+                        ToolTip="Keep these settings and reload the manual. Enter does the same."/>
+                <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Margin="0"
+                        ToolTip="Close without changing anything. Esc does the same."/>
+            </StackPanel>
+            <TextBlock x:Name="StatusText" Style="{DynamicResource Muted}" TextWrapping="Wrap"
+                       VerticalAlignment="Center"/>
+        </DockPanel>
+
+        <StackPanel>
+            <Border Style="{DynamicResource Section}" Margin="0,0,0,10">
+                <StackPanel>
+                    <TextBlock Text="Manual folder" Style="{DynamicResource Heading}"/>
+                    <TextBlock Style="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
+                               Text="The folder that holds the manual's Word (.docx) or PDF files. Sub-folders are included. A network folder works; each person picks theirs here."/>
+                    <DockPanel>
+                        <Button x:Name="BrowseButton" DockPanel.Dock="Right" Content="Browse..." Margin="6,0,0,0"
+                                ToolTip="Pick the manual folder."/>
+                        <TextBox x:Name="FolderBox" Padding="4,3"
+                                 ToolTip="Type or paste a path, for example \\server\Standards\Manual"/>
+                    </DockPanel>
+                    <TextBlock x:Name="FoundText" Style="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{DynamicResource Section}">
+                <StackPanel>
+                    <TextBlock Text="Reading" Style="{DynamicResource Heading}"/>
+                    <CheckBox x:Name="ImagesBox" Content="Show pictures and exhibits" Margin="0,0,0,8"
+                              ToolTip="Show the manual's pictures in the reading pane. Turn off for text only."/>
+                    <DockPanel>
+                        <Button x:Name="RebuildButton" DockPanel.Dock="Left" Content="Re-read manual" Margin="0,0,10,0"
+                                ToolTip="Forget this computer's copy of the manual and read the Word files again. Use it if headings or pictures look out of date."/>
+                        <TextBlock Style="{DynamicResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   Text="Changed Word files are re-read on their own. PDFs are read by the shared index build."/>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </DockPanel>
+</Window>
