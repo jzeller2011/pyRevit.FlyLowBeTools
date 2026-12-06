@@ -1,10 +1,10 @@
 title: Standards Manual
 tooltip: |-
-  Standards Manual  v0.2
+  Standards Manual  v0.3
   Browse and search the firm standards and project manual (Word or PDF) in a window beside Revit. Pick a heading to read it, pictures included, or type to search every section.
 
   Click: open the manual.
-  Shift-click: settings (manual folder, pictures, re-read the manual).
+  Shift-click: settings (manual folder, folders to skip, pictures, re-read the manual).
 author: Jim
 engine:
   persistent: true

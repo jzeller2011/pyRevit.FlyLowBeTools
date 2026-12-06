@@ -28,24 +28,68 @@ import datetime
 import io
 import json
 import os
+import re
 
 VERSION = 2
 EXTENSIONS = (".docx", ".pdf")
 
 
-def list_sources(folder):
-    """Manual files in folder (and its sub-folders), sorted by relative
-    path so "01 General.docx" comes before "02 Walls.docx". Word lock
-    files (~$...) are skipped."""
+class Skip(object):
+    """Which sub-folders the scan leaves out (Valet Lite's rules):
+    named      a folder whose whole name matches, any depth ("Archive")
+    containing a folder whose name contains the text ("old" skips
+               "_old" and "Old Versions")
+    Matching ignores case. The tool's own image folders and hidden
+    folders (".git") are always skipped."""
+
+    def __init__(self, named=(), containing=()):
+        self.named = set(n.strip().lower() for n in named if n.strip())
+        self.containing = [c.strip().lower() for c in containing
+                           if c.strip()]
+
+    @classmethod
+    def from_text(cls, named_text, containing_text):
+        return cls(split_rules(named_text), split_rules(containing_text))
+
+    def skips(self, name):
+        low = (name or u"").lower()
+        if low.startswith(u".") or low.startswith(u"_manual_index") or \
+                low.startswith(u"manual_index_"):
+            return True
+        if low in self.named:
+            return True
+        return any(c in low for c in self.containing)
+
+
+def split_rules(text):
+    """'Archive, _old; Superseded' -> ['archive', '_old', 'superseded']."""
+    out = []
+    for part in re.split(u"[,;\n]", text or u""):
+        part = part.strip().lower()
+        if part and part not in out:
+            out.append(part)
+    return out
+
+
+def list_sources(folder, skip=None, limit=None, should_stop=None):
+    """Manual files in folder and its sub-folders (minus skipped ones),
+    sorted by relative path so "01 General.docx" comes before
+    "02 Walls.docx". Word lock files (~$...) are skipped. With limit,
+    stops after limit + 1 files (so the caller can say "more than N")."""
+    skip = skip or Skip()
     found = []
     for dirpath, dirnames, filenames in os.walk(folder):
-        dirnames.sort()
+        dirnames[:] = sorted(d for d in dirnames if not skip.skips(d))
+        if should_stop and should_stop():
+            break
         for name in filenames:
             if name.startswith(u"~$"):
                 continue
             if os.path.splitext(name)[1].lower() in EXTENSIONS:
                 full = os.path.join(dirpath, name)
                 found.append(os.path.relpath(full, folder))
+        if limit is not None and len(found) > limit:
+            break
     return sorted(found, key=lambda r: r.lower())
 
 
@@ -54,24 +98,53 @@ def stamp(path):
     return round(st.st_mtime, 3), st.st_size
 
 
+def _index(folder, docs, partial=False):
+    return {"version": VERSION, "folder": folder,
+            "built": datetime.datetime.now().isoformat()[:19],
+            "partial": partial, "docs": docs}
+
+
 def build(folder, old=None, can_read_pdf=True, progress=None,
-          images_root=None):
+          images_root=None, skip=None, should_stop=None, on_doc=None,
+          sources=None):
     """A fresh index for folder, reusing docs from old whose size and
     mtime are unchanged. Pictures are saved under images_root (None: no
-    pictures). Returns (index, problems) where problems is
-    [(relpath, message)] for files that couldn't be read (they keep
-    their old entry if there was one)."""
+    pictures).
+
+    progress(n, total, relpath) is called before each file;
+    on_doc(index_so_far) after each file that was actually read, so the
+    caller can save as it goes; should_stop() is checked between files.
+    index_so_far, and the result when stopped, keep the old entries of
+    files not reached yet and have "partial": True.
+
+    Returns (index, problems): problems is [(relpath, message)] for
+    files that couldn't be read (they keep their old entry if any)."""
     from flylow_manual import images as IMG
     reused = {}
     for d in (old or {}).get("docs", []):
         reused[d["file"]] = d
     docs, problems = [], []
-    sources = list_sources(folder)
+    if sources is None:
+        sources = list_sources(folder, skip, should_stop=should_stop)
+        if should_stop and should_stop():      # stopped mid-scan: the
+            return _index(folder, list((old or {}).get("docs", [])),
+                          True), problems      # list is incomplete
+
+    def so_far(n):
+        rest = [reused[r] for r in sources[n:] if r in reused]
+        return sorted(docs + rest, key=lambda d: d["file"].lower())
+
     for n, rel in enumerate(sources):
+        if should_stop and should_stop():
+            return _index(folder, so_far(n), True), problems
         full = os.path.join(folder, rel)
         if progress:
             progress(n, len(sources), rel)
-        mtime, size = stamp(full)
+        try:
+            mtime, size = stamp(full)
+        except OSError as exc:
+            problems.append((rel, u"{0}".format(exc)))
+            continue
         prev = reused.get(rel)
         if prev and prev.get("mtime") == mtime and prev.get("size") == size:
             docs.append(prev)
@@ -87,10 +160,9 @@ def build(folder, old=None, can_read_pdf=True, progress=None,
             continue
         docs.append({"file": rel, "kind": kind, "mtime": mtime,
                      "size": size, "images": images_root, "tree": tree})
-    index = {"version": VERSION, "folder": folder,
-             "built": datetime.datetime.now().isoformat()[:19],
-             "docs": docs}
-    return index, problems
+        if on_doc:
+            on_doc(_index(folder, so_far(n + 1), n + 1 < len(sources)))
+    return _index(folder, docs), problems
 
 
 def read_source(path, kind, can_read_pdf=True, sink=None):
@@ -106,14 +178,19 @@ def read_source(path, kind, can_read_pdf=True, sink=None):
     raise ValueError(u"Unsupported file type: " + kind)
 
 
-def stale(index, folder):
+def stale(index, folder, skip=None, sources=None):
     """Relative paths that are new, changed or gone since index was
-    built."""
+    built (gone includes files now in skipped folders)."""
     have = dict((d["file"], (d.get("mtime"), d.get("size")))
                 for d in (index or {}).get("docs", []))
-    now = list_sources(folder)
-    changed = [r for r in now
-               if have.get(r) != stamp(os.path.join(folder, r))]
+    now = list_sources(folder, skip) if sources is None else sources
+    changed = []
+    for r in now:
+        try:
+            if have.get(r) != stamp(os.path.join(folder, r)):
+                changed.append(r)
+        except OSError:
+            changed.append(r)
     gone = [r for r in have if r not in now]
     return changed + gone
 

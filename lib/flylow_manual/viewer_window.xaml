@@ -76,6 +76,8 @@
             <TextBlock DockPanel.Dock="Right" Text="Fly Low, Be Cool" Foreground="{DynamicResource Tagline}"
                        FontSize="10" VerticalAlignment="Bottom" Margin="12,0,0,0" IsHitTestVisible="False"/>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="StopButton" Content="Stop reading" Visibility="Collapsed"
+                        ToolTip="Stop reading the manual after the current file. What's been read so far is kept, and the rest is read next time."/>
                 <Button x:Name="RefreshButton" Content="Refresh"
                         ToolTip="Re-read manual files that changed since they were last read."/>
                 <Button x:Name="SettingsButton" Content="Settings..." Margin="0"

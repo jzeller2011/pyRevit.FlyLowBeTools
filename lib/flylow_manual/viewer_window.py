@@ -67,6 +67,9 @@ class ViewerWindow(forms.WPFWindow):
         self.closed = False
         self.terms = []
         self.current = None          # (doc_no, node)
+        self.index = {"docs": []}
+        self._quiet = False          # set while code refills the filter
+        self.on_stop_cb = None       # set by app.py while reading
 
         self._timer = DispatcherTimer()
         self._timer.Interval = TimeSpan.FromMilliseconds(250)
@@ -81,6 +84,7 @@ class ViewerWindow(forms.WPFWindow):
         self.CopyButton.Click += self.on_copy
         self.RefreshButton.Click += self.on_refresh
         self.SettingsButton.Click += self.on_settings
+        self.StopButton.Click += self.on_stop
         self.PreviewKeyDown += self.on_window_key
         self.Closed += self.on_closed
 
@@ -89,19 +93,70 @@ class ViewerWindow(forms.WPFWindow):
     # ----- data ---------------------------------------------------------
 
     def set_index(self, index, folder, status=u"", show_images=None):
+        """Show a (new) index. Called again while the manual is read in
+        the background, so it keeps the document filter and the section
+        being read when they still exist."""
         if show_images is not None:
             self.show_images = show_images
+        old_filter = self._filter_file()
+        old_current = self._current_key()
         self.index = index or {"docs": []}
         self.folder = folder
         self.rows = S.entries(self.index)
-        self.DocFilter.Items.Clear()
-        self.DocFilter.Items.Add(self._combo(u"All documents", None))
-        for n, doc in enumerate(self.index["docs"]):
-            self.DocFilter.Items.Add(self._combo(doc["tree"]["t"], n))
-        self.DocFilter.SelectedIndex = 0
-        self.StatusText.Text = status or self._status()
+        self._quiet = True
+        try:
+            self.DocFilter.Items.Clear()
+            self.DocFilter.Items.Add(self._combo(u"All documents", None))
+            pick = 0
+            for n, doc in enumerate(self.index["docs"]):
+                self.DocFilter.Items.Add(self._combo(doc["tree"]["t"], n))
+                if doc["file"] == old_filter:
+                    pick = n + 1
+            self.DocFilter.SelectedIndex = pick
+        finally:
+            self._quiet = False
+        self.current = self._find(old_current)
+        self.set_status(status)
         self._fill_tree()
         self._run_search()
+        if self.current is None:
+            self.Reader.Document = FlowDocument()
+            self.Breadcrumb.Text = u""
+
+    def set_status(self, status=None):
+        self.StatusText.Text = status or self._status()
+
+    def set_busy(self, busy):
+        """While the manual is being read: Stop shows, Refresh doesn't."""
+        self.StopButton.Visibility = Visibility.Visible if busy \
+            else Visibility.Collapsed
+        self.RefreshButton.IsEnabled = not busy
+
+    def _filter_file(self):
+        n = self._doc_filter()
+        docs = self.index["docs"]
+        return docs[n]["file"] if n is not None and n < len(docs) else None
+
+    def _current_key(self):
+        """(file, titles from the root) of the section being shown."""
+        if not self.current:
+            return None
+        doc = self.index["docs"][self.current[0]]
+        for path, node in model.walk(doc["tree"]):
+            if node is self.current[1]:
+                return doc["file"], path
+        return None
+
+    def _find(self, key):
+        if not key:
+            return None
+        for n, doc in enumerate(self.index["docs"]):
+            if doc["file"] != key[0]:
+                continue
+            for path, node in model.walk(doc["tree"]):
+                if path == key[1]:
+                    return (n, node)
+        return None
 
     def _status(self):
         docs = self.index["docs"]
@@ -179,6 +234,8 @@ class ViewerWindow(forms.WPFWindow):
             args.Handled = True
 
     def on_filter(self, sender, args):
+        if self._quiet:
+            return
         self._fill_tree()
         self._run_search()
 
@@ -376,6 +433,11 @@ class ViewerWindow(forms.WPFWindow):
 
     def on_settings(self, sender, args):
         self.on_settings_cb(self)
+
+    def on_stop(self, sender, args):
+        if self.on_stop_cb:
+            self.on_stop_cb()
+        self.StatusText.Text = u"Stopping after this file..."
 
     def on_closed(self, sender, args):
         self.closed = True

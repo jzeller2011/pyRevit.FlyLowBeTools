@@ -4,7 +4,7 @@ Every FlyLowBeTools tool should look like part of one toolbar. These rules apply
 
 Known gap: Valet Lite keeps its own window palette; apart from the tagline magenta, its colours don't come from `flylow_ui.palette` yet.
 
-Known gap: Standards Manual (v0.2) has keyboard shortcuts (Ctrl+F, Esc, Down) but no status-bar hint or "?" yet (section 5).
+Known gap: Standards Manual (v0.3) has keyboard shortcuts (Ctrl+F, Esc, Down) but no status-bar hint or "?" yet (section 5).
 
 The colours live in one file: [`lib/flylow_ui/palette.py`](../lib/flylow_ui/palette.py). Import from it; never retype a hex value in a tool.
 

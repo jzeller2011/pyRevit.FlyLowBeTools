@@ -12,7 +12,7 @@ In-house pyRevit tools for Revit 2025 (pyRevit 6.4, IronPython 2.7), packaged as
 | Area Boundaries (v1.2.1) | Areas | Click inside spaces (or do every space in the view) to place closed area boundary lines and tagged areas from walls, on the face or centerline your rules pick for exterior and interior walls | [docs/area-boundaries.md](docs/area-boundaries.md) |
 | ColorSchemeCopy (v0.1) | Areas | Copy a colour scheme to other area schemes, Rooms or Spaces (title, Color By parameter and every entry, used or not), with Replace or Merge | [docs/color-scheme-copy.md](docs/color-scheme-copy.md) |
 | Tab Layouts (v0.1) | Tabs | Save the open view tabs as a named layout (tab groups, floating windows, zoom) and open it again later, closing or keeping the tabs you have open | [docs/tab-layouts.md](docs/tab-layouts.md) |
-| Standards Manual (v0.2) | Standards | Browse and search the firm standards and project manual (Word or PDF files) in a window beside Revit, headings, numbering and pictures included | [docs/standards-manual.md](docs/standards-manual.md) |
+| Standards Manual (v0.3) | Standards | Browse and search the firm standards and project manual (Word or PDF files) in a window beside Revit, headings, numbering and pictures included | [docs/standards-manual.md](docs/standards-manual.md) |
 
 ## Install
 

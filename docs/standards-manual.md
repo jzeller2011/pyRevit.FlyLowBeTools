@@ -1,4 +1,4 @@
-# Standards Manual viewer: outline (v0.2 skeleton)
+# Standards Manual (v0.3)
 
 **FlyLowBeTools → Standards → Standards Manual.** Opens the firm's standards / project manual (a folder of Word or PDF files) in a window beside Revit. The left side lists every document's headings as a tree; typing in the search box swaps the tree for ranked results with snippets. The right side shows the picked section and everything under it, with search words highlighted and pictures drawn where they sit.
 
@@ -7,6 +7,14 @@
 - **First run:** the settings window opens first, to pick the folder.
 
 Status: skeleton. The readers, numbering, pictures, index and search are written and tested in CPython (11 tests) against sample Word files and PDFs. The windows and button are written but **untested in Revit**. Anything marked **GUESS** below or in the code needs checking.
+
+## v0.3 changes (after the first Revit test hung)
+
+- **Reading never blocks Revit.** The window opens at once with the last saved copy of the manual; new and changed files are read on a background thread, with progress in the status bar ("Reading 12 of 140 changed file(s): ...") and a **Stop reading** button.
+- **Saved as it goes**, every 15 seconds and at the end, so stopping or closing Revit keeps what's been read. The next open carries on from there. Closing the window stops the reading after the current file.
+- **Skip folders** in Settings, as in Valet Lite: *Skip folders named* (whole names, e.g. `Archive, Superseded`) and *Skip folders containing* (part of a name, e.g. `old` skips `_old` and `Old Versions`).
+- Settings counts files only on Browse, when you leave the path box, or with **Count files**, and stops counting after 1,000 files or 3 seconds, so a huge folder can't hang it either. Over 200 files it suggests looking for old versions to skip.
+- Where things are saved, from Revit: only `%APPDATA%\pyRevit\FlyLowBeTools\manual_index_<code>.json` and its `_images` folder. Nothing is written to the manual folder, so a read-only folder is fine.
 
 ## v0.2 changes
 
@@ -75,6 +83,7 @@ Turn pictures off in Settings for a text-only view.
 | Setting | Where it's kept | Notes |
 | --- | --- | --- |
 | Manual folder | pyRevit config, per user (`flylow_standards_manual.folder`) | Browse... or paste a path; the window says how many Word files and PDFs it found and whether a shared index exists, so a wrong pick shows straight away |
+| Skip folders named / containing | same (`skip_named`, `skip_containing`) | Comma-separated, case ignored, any depth. The tool's own image folders and hidden folders are always skipped |
 | Show pictures | same (`show_images`) | On by default |
 | Re-read manual | button | Deletes this computer's copy of the index and pictures, so the Word files are read again on Save |
 | Window size and place | same (`window`) | Saved when the window closes |
