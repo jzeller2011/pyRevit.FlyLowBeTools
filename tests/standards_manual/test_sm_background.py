@@ -66,3 +66,22 @@ def test_stop_during_scan_keeps_old_index(tmp_path, sample_docx):
     idx, _ = I.build(root)
     part, _ = I.build(root, idx, should_stop=lambda: True)
     assert part["partial"] and part["docs"] == idx["docs"]
+
+
+def test_windows_dont_hide_wpfwindow_methods():
+    """pyRevit's forms.WPFWindow has show(), show_dialog() etc.; a method
+    of the same name in a tool window silently replaces it (v0.3 bug:
+    win.show() called the reader's show(doc_no, node))."""
+    import ast
+    import os
+    reserved = {"show", "show_dialog", "close", "hide", "Show", "Close",
+                "Hide", "ShowDialog", "Activate", "load_xaml"}
+    here = os.path.dirname(os.path.abspath(__file__))
+    lib = os.path.join(here, "..", "..", "lib", "flylow_manual")
+    for name in ("viewer_window.py", "settings_window.py"):
+        with open(os.path.join(lib, name)) as f:
+            tree = ast.parse(f.read())
+        for cls in [n for n in tree.body if isinstance(n, ast.ClassDef)]:
+            defined = {n.name for n in cls.body
+                       if isinstance(n, ast.FunctionDef)}
+            assert not defined & reserved, (name, defined & reserved)

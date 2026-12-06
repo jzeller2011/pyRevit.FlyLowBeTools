@@ -203,7 +203,7 @@ class ViewerWindow(forms.WPFWindow):
     def on_tree_select(self, sender, args):
         item = self.OutlineTree.SelectedItem
         if item is not None:
-            self.show(item.Tag[0], item.Tag[1])
+            self.show_section(item.Tag[0], item.Tag[1])
 
     # ----- search -------------------------------------------------------
 
@@ -250,7 +250,7 @@ class ViewerWindow(forms.WPFWindow):
         if not searching:
             self.LeftHeading.Text = u"Contents"
             if self.current:
-                self.show(*self.current)
+                self.show_section(*self.current)
             return
         only = self._doc_filter()
         rows = self.rows if only is None else \
@@ -288,11 +288,11 @@ class ViewerWindow(forms.WPFWindow):
     def on_result_select(self, sender, args):
         item = self.ResultList.SelectedItem
         if item is not None:
-            self.show(item.Tag[0], item.Tag[1])
+            self.show_section(item.Tag[0], item.Tag[1])
 
     # ----- reader -------------------------------------------------------
 
-    def show(self, doc_no, node):
+    def show_section(self, doc_no, node):
         """Draw node and everything under it on the right."""
         self.current = (doc_no, node)
         doc = self.index["docs"][doc_no]
