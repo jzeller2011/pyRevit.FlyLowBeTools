@@ -275,10 +275,23 @@ class Loader(object):
 # ----- viewer ----------------------------------------------------------------
 
 def _existing():
+    """The viewer that's open now, or None. The slot lives as long as
+    Revit, across pyRevit reloads, so it can hold a window from an older
+    run that never opened or was left behind: only a window that's on
+    screen (IsLoaded and visible) counts, anything else is cleared."""
     try:
         w = AppDomain.CurrentDomain.GetData(APPDOMAIN_KEY)
-        if w is not None and not w.closed:
+    except Exception:
+        return None
+    if w is None:
+        return None
+    try:
+        if w.IsLoaded and w.IsVisible and not getattr(w, "closed", False):
             return w
+    except Exception:
+        pass
+    try:
+        AppDomain.CurrentDomain.SetData(APPDOMAIN_KEY, None)
     except Exception:
         pass
     return None
@@ -332,10 +345,13 @@ def run(uiapp, shift_click=False):
             _load(existing)
         return
     if existing is not None:
-        if existing.WindowState == WindowState.Minimized:
-            existing.WindowState = WindowState.Normal
-        existing.Activate()
-        return
+        try:
+            if existing.WindowState == WindowState.Minimized:
+                existing.WindowState = WindowState.Normal
+            existing.Activate()
+            return
+        except Exception:
+            LOG.debug(traceback.format_exc())   # open a fresh one instead
     if not os.path.isdir(get_folder()):
         if not open_settings(uiapp):
             return
@@ -349,6 +365,6 @@ def run(uiapp, shift_click=False):
     win.loader = None
     _restore_geometry(win)
     win.Closing += lambda s, a: _on_closing(win)
-    AppDomain.CurrentDomain.SetData(APPDOMAIN_KEY, win)
     win.show()          # modeless
+    AppDomain.CurrentDomain.SetData(APPDOMAIN_KEY, win)   # once it's shown
     _load(win)
