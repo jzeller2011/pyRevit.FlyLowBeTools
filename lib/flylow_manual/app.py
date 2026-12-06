@@ -26,7 +26,13 @@ import os
 import shutil
 import traceback
 
-from System import AppDomain
+import clr
+
+for _name in ("PresentationCore", "PresentationFramework", "WindowsBase",
+              "System.Xaml"):
+    clr.AddReference(_name)     # WPF isn't loaded until a window opens
+
+from System import AppDomain  # noqa: E402
 from System.Windows import WindowStartupLocation, WindowState
 
 from pyrevit import forms, script

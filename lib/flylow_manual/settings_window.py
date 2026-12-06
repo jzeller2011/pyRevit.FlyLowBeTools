@@ -8,7 +8,13 @@ the values in .folder, .show_images and .rebuild for app.py to store.
 """
 import os
 
-from System.Windows.Interop import WindowInteropHelper
+import clr
+
+for _name in ("PresentationCore", "PresentationFramework", "WindowsBase",
+              "System.Xaml"):
+    clr.AddReference(_name)     # WPF isn't loaded until a window opens
+
+from System.Windows.Interop import WindowInteropHelper  # noqa: E402
 
 from pyrevit import forms
 

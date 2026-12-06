@@ -13,7 +13,13 @@ UNTESTED in Revit. Points to try with Jim are marked UX:.
 """
 import os
 
-from System import TimeSpan, Uri, UriKind
+import clr
+
+for _name in ("PresentationCore", "PresentationFramework", "WindowsBase",
+              "System.Xaml"):
+    clr.AddReference(_name)     # WPF isn't loaded until a window opens
+
+from System import TimeSpan, Uri, UriKind  # noqa: E402
 from System.Windows import FontStyles, FontWeights, HorizontalAlignment, \
     Thickness, TextTrimming, TextWrapping, Visibility, Clipboard
 from System.Windows.Controls import ListBoxItem, StackPanel, TextBlock, \
