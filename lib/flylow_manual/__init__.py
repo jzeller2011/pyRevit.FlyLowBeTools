@@ -15,6 +15,6 @@ Revit / WPF side (IronPython):
 """
 APP_NAME = u"FlyLowBeTools"
 TOOL_NAME = u"Standards Manual"
-__version__ = u"0.3"
+__version__ = u"0.4"
 CONFIG_SECTION = "flylow_standards_manual"
 INDEX_FILENAME = u"_manual_index.json"

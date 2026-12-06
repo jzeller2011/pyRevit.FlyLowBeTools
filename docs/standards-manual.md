@@ -1,4 +1,4 @@
-# Standards Manual (v0.3)
+# Standards Manual (v0.4)
 
 **FlyLowBeTools → Standards → Standards Manual.** Opens the firm's standards / project manual (a folder of Word or PDF files) in a window beside Revit. The left side lists every document's headings as a tree; typing in the search box swaps the tree for ranked results with snippets. The right side shows the picked section and everything under it, with search words highlighted and pictures drawn where they sit.
 
@@ -7,6 +7,21 @@
 - **First run:** the settings window opens first, to pick the folder.
 
 Status: skeleton. The readers, numbering, pictures, index and search are written and tested in CPython (11 tests) against sample Word files and PDFs. The windows and button are written but **untested in Revit**. Anything marked **GUESS** below or in the code needs checking.
+
+## v0.4 changes: Word text keeps its layout
+
+Built from Jim's sample procedure (2.02 Sheet Numbering), which has no Heading styles. A header table of "label: | value" rows sits at the top, and the whole body sits in one big table cell. v0.3 flattened that cell into one run-on line.
+
+- **Document info card.** When a document starts with a table of `label:` | value rows (procedure for, approved by, date, revision, author, file location, description, goals), those rows become an info card. It's drawn as a shaded two-column box under the document's title. A label cell holding two labels ("description:", "goals:") is paired with the value cell's paragraphs in order. The card is searchable and included in Copy.
+- **Tables that hold a document are read as a document.** A cell with more than two paragraphs, a heading or a nested table is read paragraph by paragraph. Small cells are still read as one "a | b" line per row.
+- **One line per paragraph**, with empty paragraphs kept as a gap (several in a row become one).
+- **Indents** follow Word's: each ~0.25" of first-line indent is one step. Indents are measured from the least-indented paragraph in the same cell, and taken from the paragraph, its list level or its style, as Word does.
+- **Columns.** A short lead before a tab ("A100", "000", "A.", "1.") is lined up in its own column, so codes and descriptions read as a list. A line that starts with a tab lines up under the text above it.
+- **Typed headings.** In a document with no Heading styles, a short, all-bold paragraph that starts with a number (".01 GENERAL - ARCHITECTURAL", "1.2 Submittals", "PART 1") or is in capitals becomes a heading. **GUESS**: tune as more documents are tried.
+- Fixes: Word's tab-stop settings were read as tab characters; text inside content controls (the grey "click here" boxes) at the top level was missed; Wingdings check boxes come through as ☒ / ☐.
+- The index format changed (version 3), so the manual is read again once, in the background.
+
+Seen in the sample but left as is: "...(same scale as Building Plans)floor level..." has no space or break in the Word file itself.
 
 ## v0.3 changes (after the first Revit test hung)
 

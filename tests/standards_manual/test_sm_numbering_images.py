@@ -73,8 +73,8 @@ def test_multilevel_heading_numbers(tmp_path):
     assert got == [u"PART 1 GENERAL", u"1.1 SUMMARY", u"1.2 SUBMITTALS",
                    u"PART 2 PRODUCTS", u"2.1 MANUFACTURERS"]
     summary = tree["c"][0]["c"][0]["x"]
-    assert summary == u"A. Section includes doors.\nB. Section includes frames."
-    assert tree["c"][0]["c"][1]["x"] == u"A. Product data.\na bullet"
+    assert summary == u"A.\tSection includes doors.\nB.\tSection includes frames."
+    assert tree["c"][0]["c"][1]["x"] == u"A.\tProduct data.\na bullet"
 
 
 def test_number_formats_and_overrides():

@@ -59,6 +59,7 @@ class Numbering(object):
                     "text": _val(lvl.find(W + "lvlText")),
                     "legal": lvl.find(W + "isLgl") is not None,
                 }
+                levels[il]["ind"] = _ind(lvl.find(W + "pPr/" + W + "ind"))
                 ps = lvl.find(W + "pStyle")
                 if ps is not None:
                     self.pstyle_lvl[_val(ps)] = il
@@ -76,6 +77,10 @@ class Numbering(object):
     def _levels(self, num_id):
         aid, _ = self.nums.get(num_id, (None, {}))
         return self.abstract.get(aid, {})
+
+    def indent(self, num_id, ilvl):
+        """The list level's own indent ({"left": twips, ...}) or {}."""
+        return dict(self._levels(num_id).get(ilvl, {}).get("ind") or {})
 
     def label(self, num_id, ilvl):
         """The number Word would draw for the next paragraph in this list
@@ -109,6 +114,18 @@ class Numbering(object):
             return fmt_number(counts[i] if counts[i] is not None
                               else levels[i]["start"], fmt)
         return _PCT.sub(sub, lvl["text"]).strip()
+
+
+def _ind(el):
+    out = {}
+    if el is None:
+        return out
+    for name, key in (("left", "left"), ("start", "left"),
+                      ("hanging", "hanging"), ("firstLine", "firstLine")):
+        v = _int(el.get(W + name))
+        if v is not None:
+            out[key] = v
+    return out
 
 
 def fmt_number(n, fmt):

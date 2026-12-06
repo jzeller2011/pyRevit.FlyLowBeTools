@@ -15,7 +15,7 @@ shallower headings win ties.
 """
 import re
 
-from flylow_manual import images as IMG, model
+from flylow_manual import model, textfmt
 
 _TERMS = re.compile(r'"([^"]+)"|(\S+)')
 TITLE_WEIGHT = 20
@@ -37,8 +37,11 @@ def entries(index):
     rows = []
     for n, doc in enumerate(index.get("docs", [])):
         for path, node in model.walk(doc["tree"]):
-            rows.append((n, path, node, node["t"].lower(),
-                         IMG.strip(node.get("x")).lower()))
+            text = textfmt.plain(node.get("x"))
+            if node.get("m"):            # the document's info card
+                text = u"\n".join(u"{0}: {1}".format(k, v)
+                                   for k, v in node["m"]) + u"\n" + text
+            rows.append((n, path, node, node["t"].lower(), text.lower()))
     return rows
 
 
@@ -59,10 +62,18 @@ def search(rows, query, limit=200):
             score += in_title * TITLE_WEIGHT + min(in_text, 10)
         if score:
             score -= node["l"] * 0.1
-            hits.append((score, doc_no, path, node,
-                         snippet(IMG.strip(node.get("x")), ts)))
+            hits.append((score, doc_no, path, node, snippet(text_of(node),
+                                                            ts)))
     hits.sort(key=lambda h: (-h[0], h[1]))
     return hits[:limit]
+
+
+def text_of(node):
+    text = textfmt.plain(node.get("x"))
+    if node.get("m"):
+        text = u"  \u00b7  ".join(u"{0}: {1}".format(k, v)
+                                   for k, v in node["m"]) + u"\n" + text
+    return text
 
 
 def snippet(text, ts):

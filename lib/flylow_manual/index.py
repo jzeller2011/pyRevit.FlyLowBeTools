@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """The whole manual as one JSON index. Pure Python 2.7 / 3.x.
 
-    {"version": 2,
+    {"version": 3,
      "built": "2026-12-04T21:40:00",
      "folder": "\\\\server\\Standards\\Manual",
      "docs": [{"file": "02 - Walls.docx",     # relative to folder
@@ -30,7 +30,7 @@ import json
 import os
 import re
 
-VERSION = 2
+VERSION = 3                  # 3: layout lines + info card (v0.4)
 EXTENSIONS = (".docx", ".pdf")
 
 

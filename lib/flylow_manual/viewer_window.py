@@ -20,12 +20,13 @@ for _name in ("PresentationCore", "PresentationFramework", "WindowsBase",
     clr.AddReference(_name)     # WPF isn't loaded until a window opens
 
 from System import TimeSpan, Uri, UriKind  # noqa: E402
-from System.Windows import FontStyles, FontWeights, HorizontalAlignment, \
+from System.Windows import FontStyles, FontWeights, GridLength, \
+    HorizontalAlignment, \
     Thickness, TextTrimming, TextWrapping, Visibility, Clipboard
 from System.Windows.Controls import ListBoxItem, StackPanel, TextBlock, \
     TreeViewItem, ComboBoxItem, Image
 from System.Windows.Documents import BlockUIContainer, FlowDocument, \
-    Paragraph, Run
+    Paragraph, Run, Table, TableCell, TableColumn, TableRow, TableRowGroup
 from System.Windows.Input import Cursors, Key, ModifierKeys, Keyboard
 from System.Windows.Interop import WindowInteropHelper
 from System.Windows.Media import Stretch
@@ -35,12 +36,21 @@ from System.Windows.Threading import DispatcherTimer
 from pyrevit import forms
 
 from flylow_manual import TOOL_NAME, APP_NAME, __version__, model, \
-    images as IMG, search as S
+    images as IMG, search as S, textfmt
 
 XAML = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                     "viewer_window.xaml")
 MAX_RENDER = 400          # sections drawn at once on the right (UX: tune)
 MAX_IMAGE_PX = 900        # widest a picture is drawn (UX: tune)
+INDENT_PX = 18            # one indent step (UX: tune)
+LINE_GAP = 3              # space under each line, px
+INFO_LABEL_PX = 120       # label column of the info card
+
+
+def lead_width(lead):
+    """Column width for a lead: "A." and "1." narrow, "A100" wider."""
+    n = len(lead)
+    return 28.0 if n <= 3 else min(30.0 + n * 8.0, 130.0)
 HEADING_SIZES = {0: 20, 1: 17, 2: 15, 3: 13.5}
 
 
@@ -302,6 +312,7 @@ class ViewerWindow(forms.WPFWindow):
         fd.FontFamily = self.FontFamily
         fd.FontSize = 13
         drawn = 0
+        self._lead_px = lead_width(u"0000")
         for _, sub in model.walk(node):
             if drawn >= MAX_RENDER:
                 fd.Blocks.Add(self._para(
@@ -309,6 +320,8 @@ class ViewerWindow(forms.WPFWindow):
                     italic=True))
                 break
             fd.Blocks.Add(self._heading(sub))
+            if sub.get("m"):
+                fd.Blocks.Add(self._info_card(sub["m"]))
             for line in (sub.get("x") or u"").split(u"\n"):
                 pic = IMG.parse(line)
                 if pic:
@@ -316,8 +329,8 @@ class ViewerWindow(forms.WPFWindow):
                         block = self._picture(doc, *pic)
                         if block is not None:
                             fd.Blocks.Add(block)
-                elif line.strip():
-                    fd.Blocks.Add(self._para(line))
+                else:
+                    fd.Blocks.Add(self._line(line))
             drawn += 1
         self.Reader.Document = fd
         self.OpenButton.IsEnabled = bool(self.folder)
@@ -336,6 +349,70 @@ class ViewerWindow(forms.WPFWindow):
         if node.get("p"):
             p.ToolTip = u"Page {0}".format(node["p"])
         return p
+
+    # ----- layout of one stored line (see textfmt.py) -------------------
+
+    def _line(self, line):
+        """A gap, an indented paragraph, or a lead + text pair lined up
+        in two columns ("A100 | Building Plans", "1. | The floor...")."""
+        if not line.strip(textfmt.INDENT + u" \t"):
+            gap = Paragraph()
+            gap.Margin = Thickness(0)
+            gap.FontSize = 6           # UX: gap size
+            return gap
+        indent, lead, rest = textfmt.split(line)
+        left = indent * INDENT_PX
+        if lead is None:
+            p = self._para(rest.replace(u"\t", u"    "))
+            p.Margin = Thickness(left, 0, 0, LINE_GAP)
+            return p
+        table = Table()
+        table.CellSpacing = 0
+        table.Margin = Thickness(left, 0, 0, LINE_GAP)
+        col = TableColumn()
+        if lead:
+            self._lead_px = lead_width(lead)
+        col.Width = GridLength(self._lead_px)   # u"": the line above's
+        table.Columns.Add(col)
+        table.Columns.Add(TableColumn())
+        group = TableRowGroup()
+        row = TableRow()
+        for text in (lead, rest.replace(u"\t", u"    ")):
+            para = self._para(text)
+            para.Margin = Thickness(0)
+            row.Cells.Add(TableCell(para))
+        group.Rows.Add(row)
+        table.RowGroups.Add(group)
+        return table
+
+    def _info_card(self, meta):
+        """The document's header block (procedure for, approved by,
+        date...) as a shaded two-column card."""
+        table = Table()
+        table.CellSpacing = 0
+        table.Background = self.TryFindResource("Header")
+        table.BorderBrush = self.TryFindResource("Border")
+        table.BorderThickness = Thickness(1)
+        table.Margin = Thickness(0, 2, 0, 12)
+        table.Padding = Thickness(8, 6, 8, 4)
+        col = TableColumn()
+        col.Width = GridLength(INFO_LABEL_PX)
+        table.Columns.Add(col)
+        table.Columns.Add(TableColumn())
+        group = TableRowGroup()
+        for label, value in meta:
+            row = TableRow()
+            key = self._para(label)
+            key.Foreground = self.TryFindResource("FgMuted")
+            key.FontWeight = FontWeights.SemiBold
+            key.Margin = Thickness(0, 0, 8, 3)
+            val = self._para(value)
+            val.Margin = Thickness(0, 0, 0, 3)
+            row.Cells.Add(TableCell(key))
+            row.Cells.Add(TableCell(val))
+            group.Rows.Add(row)
+        table.RowGroups.Add(group)
+        return table
 
     def _para(self, text, italic=False):
         p = Paragraph()
@@ -408,7 +485,9 @@ class ViewerWindow(forms.WPFWindow):
         lines = []
         for _, sub in model.walk(self.current[1]):
             lines.append(sub["t"])
-            text = IMG.strip(sub.get("x"))
+            for label, value in sub.get("m") or []:
+                lines.append(u"{0}: {1}".format(label, value))
+            text = textfmt.for_copy(sub.get("x"))
             if text:
                 lines.append(text)
             lines.append(u"")
