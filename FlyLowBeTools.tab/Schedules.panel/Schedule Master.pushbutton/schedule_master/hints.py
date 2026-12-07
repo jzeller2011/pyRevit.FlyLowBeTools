@@ -23,6 +23,9 @@ SHORTCUTS = [
     (u"Ctrl+C / Ctrl+V", u"Copy / paste (works with Excel)"),
     (u"Ctrl+D / Ctrl+R", u"Fill down / fill right"),
     (u"Drag the corner square", u"Fill as Excel does (Ctrl: copy vs series)"),
+    (u"Alt+Down while editing", u"Open the cell's dropdown list"),
+    (u"Click a checkbox / Space", u"Tick or untick Yes/No cells (Space: "
+                                  u"every selected one)"),
     (u"Del on cells", u"Clear text cells"),
     (u"Row header click", u"Select whole rows (Shift/Ctrl for more)"),
     (u"Del on whole rows", u"Mark rows for deletion (again: restore)"),

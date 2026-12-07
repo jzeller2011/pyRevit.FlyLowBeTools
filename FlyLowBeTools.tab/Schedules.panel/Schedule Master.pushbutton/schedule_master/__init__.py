@@ -4,4 +4,4 @@ Pure-Python modules (config, values, clipboard, table_model) import no .NET
 and run under CPython 3 for tests. Revit modules (revit_*, bridge, doc_watch)
 and ui/ run only inside Revit under IronPython 2.7.
 """
-__version__ = "2.0.1"
+__version__ = "3.2.0"

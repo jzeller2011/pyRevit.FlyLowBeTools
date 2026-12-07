@@ -153,6 +153,22 @@ def test_pane_groups_in_schedule_hidden_then_not_shown():
     assert by_name[u"Assembly"]["tag"] == u"type"
 
 
+def test_tool_only_label_clears_when_unticked():
+    """Unticking a tool-only parameter hides its column (it stays read), and
+    the "tool only" label goes with it (bug: it used to stay)."""
+    model = make_model()
+    comments = [c for c in model.columns if c.extra][0]
+    comments.shown = False
+    by_name = dict((i["name"], i) for i in qa.pane_items(_available(),
+                                                         model.columns))
+    assert not by_name[u"Comments"]["checked"]
+    assert by_name[u"Comments"]["tag"] == u""
+    comments.shown = True
+    by_name = dict((i["name"], i) for i in qa.pane_items(_available(),
+                                                         model.columns))
+    assert by_name[u"Comments"]["tag"] == u"tool only"
+
+
 def test_ticking_never_moves_a_parameter():
     model = make_model()
     before = [i["key"] for i in qa.pane_items(_available(), model.columns)]

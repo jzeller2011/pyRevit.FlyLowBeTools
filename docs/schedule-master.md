@@ -2,7 +2,7 @@
 
 A pyRevit tool that opens a Revit schedule in an Excel-style grid beside the model, for editing and for QA/QC: see what a schedule leaves out, add any parameter as a column, and fix the elements so they join the schedule, without ever changing the schedule itself. You can paste ranges from Excel, fill down, delete rows, undo, then review and save everything as **one Revit undo step**. It works in workshared models: it saves what it can and explains anything it skips.
 
-Targets Revit 2025, pyRevit 6.4, IronPython 2.7. Version 3.1.1. It was called Schedule Editor up to v1.2.0.
+Targets Revit 2025, pyRevit 6.4, IronPython 2.7. Version 3.2.0. It was called Schedule Editor up to v1.2.0.
 
 ## Install
 
@@ -16,7 +16,7 @@ Upgrading from Schedule Editor: pulling the repo replaces the old button. The re
 
 1. Click **Schedule Master**. It opens on the active schedule, or one selected in the Project Browser, or else the schedule you had open last time. From then on only the dropdown changes the schedule (type to filter, Enter to open). Switching views in Revit never changes it.
 2. Edit in the grid:
-   - Type to replace a cell, or press F2 to edit it.
+   - Type to replace a cell, or press F2 to edit it. Each cell edits the way Revit's own schedule does (see **Cell editors** below).
    - Ctrl+C / Ctrl+V copies and pastes, including to and from Excel.
    - Ctrl+D fills down and Ctrl+R fills right. You can also drag the small square at the bottom-right corner of the selection, as in Excel. It follows Excel's series rules:
      - Text ending in a number counts up: `D-101` → D-102, D-103. Leading zeros are kept.
@@ -70,6 +70,19 @@ Other controls:
 - **Filter rows** narrows the grid without changing the model.
 - **Refresh** (F5) reloads values from the model and keeps your unsaved edits and deletion marks.
 - Double-click a row header to select and zoom to that element (or every element of a shared row) in Revit.
+- The window reopens where you closed it (and at that size, maximised or not). If that spot isn't on a connected monitor any more, it opens centred.
+
+### Cell editors
+
+Each column edits the way the same column does in Revit's schedule, with the grid's copy, paste, fill and undo on top.
+
+- **Pick from a list** (Workset, Phase Created / Demolished, Level parameters, Material parameters): a dropdown of what exists in the model. Type to jump to a name. Only names on the list are accepted: typing anything else reverts to the original value, as in Revit, and the status bar says why. Pasted or filled names are matched to the list too (ignoring case and extra spaces); a name that isn't on it turns the cell **red** with the reason, and it is never saved. Fix it or press Ctrl+Z.
+  - A list value copies by its name, so pasting a level into a text column gives the level's name, never an id number.
+  - Fill never counts up through a list: `Level 1` dragged down stays `Level 1`.
+  - Integer parameters that Revit shows as names (for example a wall's Function) offer the names already used in that column.
+- **Yes/No:** a checkbox. Click it to tick or untick, or select Yes/No cells and press **Space** to tick them all (Space again unticks). Fill, paste (Yes/No, Y/N, 1/0, True/False) and multi-cell edits work as before. A grouped row whose elements differ shows the in-between box; clicking it ticks them all.
+- **Text** (Comments, Mark...): type anything, or open the dropdown (Alt+Down) to pick a value already used in the column.
+- **Numbers and lengths:** typed, and read in the project's units (see **Lengths** below).
 
 **Cell colours:** blue = edited · grey = locked (still readable; hover for the reason) · teal = not in the Revit schedule (filtered out, another area scheme, or edited out of it by a save; still editable). Calculated and related-element columns (formulas, Room fields) show the values the schedule displays, wherever a row can be matched to its element without doubt · purple = owned by someone else · red = invalid · amber = conflict (the model changed since you edited) · orange = skipped at the last save · muted red, struck through = marked for deletion.
 
@@ -93,8 +106,8 @@ Errors appear in the yellow banner. Full details go to the pyRevit output window
 
 The code is split in two:
 
-- **Pure Python** (`config`, `values`, `clipboard`, `series`, `table_model`, `hints`, `review_text`, `qa`) imports no .NET and is tested with pytest under CPython 3.
-- **Revit and UI** (`revit_*`, `bridge`, `doc_watch`, `ui/`) only runs inside Revit.
+- **Pure Python** (`config`, `values`, `choices`, `clipboard`, `series`, `table_model`, `hints`, `review_text`, `qa`) imports no .NET and is tested with pytest under CPython 3.
+- **Revit and UI** (`revit_*` including `revit_choices`, `bridge`, `doc_watch`, `ui/`) only runs inside Revit.
 
 Run the tests (from the repo root) and regenerate the icons with:
 
@@ -117,7 +130,8 @@ With a filter off, the tool asks Revit itself which elements the schedule would 
 ## Known limits (v1)
 
 - Key schedules, sheet and view lists, material takeoffs and other special schedules are not listed.
-- Element-reference parameters (Level, Phase…), calculated fields and fields from related elements (Room, host) are read-only.
+- Element references other than Phase, Level and Material (a host, a family type, a room) are read-only, as are calculated fields and fields from related elements (Room, host).
+- Integer enumerations (a wall's Function...) only offer values already used in the column.
 - With a filter off, calculated and related-element columns can't show values for rows the schedule doesn't list (they show `(calculated)` or the related value).
 - The parameter pane lists instance and type parameters only (not Room, host or other related-element fields).
 - Tool-only columns and filter switches reset when you switch to another schedule.

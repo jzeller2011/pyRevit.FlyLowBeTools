@@ -5,6 +5,10 @@ APP_NAME = "Schedule Master"
 # pyRevit config option holding the UniqueId of the last schedule shown, so
 # the window opens on it when Revit's active view isn't a schedule.
 LAST_SCHEDULE_OPTION = "last_schedule"
+# pyRevit config option holding the window's last position and size
+# ("left,top,width,height[,max]", see flylow_ui.placement).
+WINDOW_OPTION = "window_place"
+WINDOW_MIN_SIZE = (400, 300)
 # Prefix of every transaction the tool creates. doc_watch ignores commits
 # that start with it, so the tool's own saves don't raise the stale banner.
 TRANSACTION_PREFIX = "Schedule Master"

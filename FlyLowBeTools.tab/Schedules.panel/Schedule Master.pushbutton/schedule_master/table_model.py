@@ -22,6 +22,7 @@ keys; `display_keys()` maps them to grid rows.
 """
 from schedule_master import config, qa
 from schedule_master import values as V
+from schedule_master.choices import suggestions
 from schedule_master.series import line_filler
 
 # Edit states
@@ -35,6 +36,12 @@ SAVEABLE_STATES = (OK, PENDING, CONFLICT, SKIPPED)
 
 # Shown in a grouped cell whose elements hold different values.
 VARIES = u"<varies>"
+
+# How a column's cells are edited, matching Revit's schedule:
+EDITOR_TEXT = "text"        # plain typing (numbers, lengths)
+EDITOR_SUGGEST = "suggest"  # text: values used in the column, or type any
+EDITOR_LIST = "list"        # list only (Workset, Phase, Level, Material...)
+EDITOR_CHECK = "check"      # Yes/No: a checkbox
 
 DELETED_LOCK = (u"Marked for deletion. Press Delete again or Ctrl+Z to "
                 u"restore it.")
@@ -90,6 +97,9 @@ class Column(object):
         self.is_type = is_type
         self.kind = kind
         self.lock_reason = lock_reason
+        # List-only values (choices.Choices) for Workset, Phase, Level...
+        # Set by the reader; None for every other column.
+        self.choices = None
 
 
 class Cell(object):
@@ -458,6 +468,9 @@ class TableModel(object):
         """Edit for writing `spec` into a cell, or None if it equals the model."""
         cell = self.cell(r, c)
         kind = cell.kind
+        choices = self.columns[c].choices
+        if choices is not None and kind in (V.KIND_INTEGER, V.KIND_ELEMENT):
+            return self._choice_edit(cell, choices, spec)
         if spec[0] == "raw" and spec[1] == kind:
             raw, text = spec[2], spec[3]
             if V.values_equal(kind, raw, cell.raw):
@@ -478,6 +491,106 @@ class TableModel(object):
         if V.values_equal(kind, parsed.raw, cell.raw):
             return None
         return Edit(parsed.raw, parsed.text, OK, base_raw=cell.raw)
+
+    @staticmethod
+    def _choice_edit(cell, choices, spec):
+        """Edit for a list-only cell: the value must be on the list. A
+        copied value is taken when it names a list item exactly; anything
+        else is matched by name, and a name that isn't on the list becomes
+        an invalid (red) edit that is never saved."""
+        exact = choices.accepts_spec(spec)
+        if exact is not None:
+            raw, text = exact
+        else:
+            text = spec[3] if spec[0] == "raw" else spec[1]
+            parsed = choices.match(text)
+            if not parsed.ok:
+                return Edit(None, text if text is not None else u"",
+                            INVALID, parsed.message, base_raw=cell.raw)
+            raw, text = parsed.raw, parsed.text
+        if V.values_equal(cell.kind, raw, cell.raw):
+            return None
+        return Edit(raw, text, OK, base_raw=cell.raw)
+
+    # ----- editors ----------------------------------------------------------
+
+    def editor(self, c):
+        """How column c is edited (EDITOR_*), or None when it's locked."""
+        column = self.columns[c]
+        if column.lock_reason or column.virtual:
+            return None
+        if column.choices is not None and column.kind in (
+                V.KIND_INTEGER, V.KIND_ELEMENT):
+            return EDITOR_LIST
+        if column.kind == V.KIND_YESNO:
+            return EDITOR_CHECK
+        if column.kind == V.KIND_STRING:
+            return EDITOR_SUGGEST
+        if column.kind in (V.KIND_INTEGER, V.KIND_DOUBLE):
+            return EDITOR_TEXT
+        return None
+
+    def dropdown(self, c):
+        """Items for column c's dropdown: the list for list-only columns,
+        Yes and No for Yes/No, the values already used for text columns,
+        else []."""
+        editor = self.editor(c)
+        if editor == EDITOR_LIST:
+            return self.columns[c].choices.labels()
+        if editor == EDITOR_CHECK:
+            return [V.yesno_text(1), V.yesno_text(0)]
+        if editor == EDITOR_SUGGEST:
+            return suggestions(self._text(r, c) for r in range(len(self.rows))
+                               if not self.rows[r].gone)
+        return []
+
+    def accepts(self, c, text):
+        """False when typed text would be refused outright: list-only and
+        Yes/No columns take only values on their list, and Revit reverts
+        anything else, so the editor does too. Other columns accept any
+        text (bad numbers show red, as before)."""
+        if text == VARIES:
+            return True
+        editor = self.editor(c)
+        if editor == EDITOR_LIST:
+            return self.columns[c].choices.match(text).ok
+        if editor == EDITOR_CHECK:
+            return V.parse_yesno(text).ok
+        return True
+
+    def reject_message(self, c, text):
+        """Status text for typed text that accepts() refused."""
+        column = self.columns[c]
+        if column.choices is not None:
+            return column.choices.reject_message(text) + u" Kept the " \
+                u"original value."
+        return (u"Use Yes or No (also Y/N, 1/0, True/False). Kept the "
+                u"original value.")
+
+    def toggle_yesno(self, g, c):
+        """Checkbox click: flip a Yes/No display cell. A cell whose
+        elements differ turns Yes, like ticking a part-filled box."""
+        current = self.cell_text(g, c)
+        return self.set_text(g, c, V.yesno_text(0) if current
+                             == V.yesno_text(1) else V.yesno_text(1))
+
+    def toggle_yesno_cells(self, selected, vis_rows, vis_cols):
+        """Space: tick every selected Yes/No cell, or untick them all when
+        every one is already ticked. Other cells are left alone. One undo
+        step."""
+        result, changes = Result(), {}
+        cells = [(vis_rows[vr], vis_cols[vc]) for vr, vc in selected
+                 if self.editor(vis_cols[vc]) == EDITOR_CHECK]
+        cells = [(g, c) for g, c in cells if not self.lock_reason(g, c)]
+        if not cells:
+            return result
+        yes = V.yesno_text(1)
+        value = V.yesno_text(0) if all(
+            self.cell_text(g, c) == yes for g, c in cells) else yes
+        for g, c in cells:
+            self._assign(g, c, ("text", value), changes, result)
+        self._commit(changes)
+        return result
 
     def _targets(self, r, c):
         """Element rows a write to (r, c) affects: all rows of the type for
@@ -572,6 +685,11 @@ class TableModel(object):
     def _source_spec(self, r, c):
         cell = self.cell(r, c)
         edit = self.edits.get((r, c))
+        if self.columns[c].choices is not None:
+            # A list value copies by name: pasted back into a list column
+            # it is matched to the item again, and anywhere else it lands
+            # as the name the user saw, never as a bare id number.
+            return ("text", edit.text if edit is not None else cell.text)
         if edit is not None:
             if edit.raw is not None and edit.state != INVALID:
                 return ("raw", cell.kind, edit.raw, edit.text)
@@ -645,6 +763,8 @@ class TableModel(object):
                 result.counts["varies"] += len(cells)
                 continue
             kind = self.cell(self.groups[g0][0], c0).kind
+            if self.columns[c0].choices is not None:
+                kind = V.KIND_NONE  # list values repeat, never count up
             value_at = line_filler(specs, kind, invert)
             for vr, vc in cells:
                 k = (vr - first_vr) if vertical else (vc - first_vc)

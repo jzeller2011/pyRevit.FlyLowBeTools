@@ -197,6 +197,8 @@ def _set(param, kind, raw):
         return param.Set(int(raw))
     if kind == V.KIND_DOUBLE:
         return param.Set(float(raw))
+    if kind == V.KIND_ELEMENT:
+        return param.Set(make_eid(int(raw)))
     return False
 
 

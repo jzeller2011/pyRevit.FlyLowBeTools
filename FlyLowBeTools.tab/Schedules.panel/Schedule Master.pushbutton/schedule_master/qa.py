@@ -135,13 +135,15 @@ def pane_items(available, columns):
     def add(group, key, name, is_type, extra=False):
         seen.add(key)
         c = by_key.get(key)
-        tag = u"tool only" if extra else u""
+        checked = c is not None and bool(columns[c].shown)
+        # "tool only" marks a column showing in the grid only, so it goes
+        # when the parameter is unticked (the column is kept, hidden).
+        tag = u"tool only" if extra and checked else u""
         if is_type:
             tag = (tag + u" · type") if tag else u"type"
         groups[group].append({
             "key": key, "name": name, "tag": tag, "column": c,
-            "checked": c is not None and bool(columns[c].shown),
-            "group": group})
+            "checked": checked, "group": group})
 
     for column in columns:
         if (getattr(column, "virtual", False) or not column.param_id

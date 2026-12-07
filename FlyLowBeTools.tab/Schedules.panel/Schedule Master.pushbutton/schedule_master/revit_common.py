@@ -52,6 +52,8 @@ def param_kind(param):
         return V.KIND_YESNO if is_yesno(param) else V.KIND_INTEGER
     if storage == StorageType.Double:
         return V.KIND_DOUBLE
+    if storage == StorageType.ElementId:
+        return V.KIND_ELEMENT
     return V.KIND_NONE
 
 
@@ -69,6 +71,10 @@ def read_param(param, kind=None):
         return raw, param.AsValueString() or u"{0}".format(raw)
     if kind == V.KIND_DOUBLE:
         return param.AsDouble(), param.AsValueString() or u""
+    if kind == V.KIND_ELEMENT:
+        element_id = param.AsElementId()
+        raw = eid_value(element_id) if element_id is not None else -1
+        return raw, param.AsValueString() or u""
     return None, param.AsValueString() or u""
 
 

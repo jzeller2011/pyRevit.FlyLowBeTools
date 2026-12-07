@@ -33,6 +33,19 @@ Status and source rules: see [README.md](README.md).
 | What `AreaSchemeId` returns for a schedule that isn't of areas isn't documented. Schedule Master only reads it for Areas schedules. | Verified (absent from the page) | Same page | 2026-12-03 |
 | Parameter values on an area can be written whatever its scheme; schedules of each scheme pick up their own areas. | Inferred (parameters live on the element, not the schedule) | | 2026-12-03 |
 
+## 4. Editing values by type (Schedule Master 3.2.0)
+
+| Claim | Status | Source | Checked |
+| --- | --- | --- | --- |
+| An element's workset is changed by setting the built-in parameter `ELEM_PARTITION_PARAM` to the workset's id as an integer (`param.Set(workset.Id.IntegerValue)`) inside a transaction. `Element.WorksetId` itself is read-only. | Verified | [Building Coder: Change Element Workset](https://jeremytammik.github.io/tbc/a/0890_change_workset.htm) (Vendor staff) | 2026-12-07 |
+| The parameter stores an integer while Revit (and `AsValueString()`) shows the workset's name. Schedule Master 3.1.1 wrote the name back as a whole number, hence "is not a whole number". | Verified (live, Aaron's bug report) | Bug report, 2026-12-07 | 2026-12-07 |
+| `FilteredWorksetCollector(doc).OfKind(WorksetKind.UserWorkset)` lists the model's user worksets, the ones Revit's own schedule offers. | Verified | [FilteredWorksetCollector.OfKind](https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/98be6e5a-6238-c2bd-0fb5-aab53ab6d582.htm) (Official) | 2026-12-07 |
+| Some elements' workset parameter is read-only (a forum report for grids in Revit 2024). `param.IsReadOnly` covers it; Schedule Master locks those cells. | Verified (report) | [Revit API forum: setting ELEM_PARTITION_PARAM in 2024](https://forums.autodesk.com/t5/revit-api-forum/issue-with-setting-elem-partition-param-in-revit-2024-api/m-p/12967569) | 2026-12-07 |
+| Phase Created / Phase Demolished, Level and Material parameters store an `ElementId` and are set with `param.Set(ElementId)`. | Inferred (standard `Parameter.Set(ElementId)` overload for ElementId storage) | | 2026-12-07 |
+| A material parameter's data type is `SpecTypeId.Reference.Material`; Revit shows an empty one as "<By Category>". | Inferred | | 2026-12-07 |
+| Revit's schedule offers a dropdown for list values (workset, phase, level) and only keeps values from the list; text fields offer values already used in the column and accept new text. | Verified (Aaron, in Revit) | Aaron, 2026-12-07 | 2026-12-07 |
+| There is no general API to list an integer enumeration's options (a wall's Function and similar); Schedule Master offers the names already used in the column. | Inferred | | 2026-12-07 |
+
 ## Open questions
 
 1. Does the schedule collector reflect `SetFilters` inside the transaction after `doc.Regenerate()`? If not, Schedule Master's filter pane shows the wrong rows when a filter is off.

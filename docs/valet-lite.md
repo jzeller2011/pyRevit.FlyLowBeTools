@@ -2,7 +2,7 @@
 
 A pyRevit family browser. It shows your office family libraries as a thumbnail grid you can search, then loads only the types you pick: you can load them, load and place them, or drag them straight into a view.
 
-Targets Revit 2025, pyRevit 6.4, IronPython 2.7. Version 2.4.2. It's a script plus two small helper modules, with nothing to install.
+Targets Revit 2025, pyRevit 6.4, IronPython 2.7. Version 2.5.0. It's a script plus two small helper modules, with nothing to install.
 
 ## Install
 
@@ -65,7 +65,7 @@ Separate entries with commas; case doesn't matter. Folders a rule skips show gre
 
 ## Where things are kept
 
-- **Library folders, skipped folders and rules, theme, This model key, thumbnail size and window position:** pyRevit's config, under `ValetLite`.
+- **Library folders, skipped folders and rules, theme, This model key, thumbnail size and window position:** pyRevit's config, under `ValetLite`. The window reopens where you closed it (size and maximised too). If that spot isn't on a connected monitor any more, for example after undocking, it opens centred.
 - **Indexes and cached thumbnails:** `%APPDATA%\ValetLite`. There is one index per library. Pictures for **This model** are cached there too (`thumbs\model_*.png`) and re-made once per Revit session.
 - Revit backup files such as `Door.0003.rfa` are skipped.
 

@@ -10,11 +10,14 @@ from datetime import datetime
 from System import Action, TimeSpan
 from System.Collections.Generic import List
 from System.Windows import Clipboard, Point, TextWrapping, Thickness, Visibility
+from System.Windows import RoutedEventHandler
 from System.Windows.Controls import (
-    Canvas, CheckBox, DataGrid, DataGridCell, DataGridCellInfo,
+    Canvas, CheckBox, ComboBox, DataGrid, DataGridCell, DataGridCellInfo,
     DataGridEditAction, DataGridEditingUnit, DataGridRow,
-    ScrollChangedEventHandler, ScrollViewer, TextBlock,
+    ScrollChangedEventHandler, ScrollViewer, TextBlock, TextBox,
 )
+from System.Windows.Controls.Primitives import ButtonBase, ToggleButton
+from System.Windows.Input import TextCompositionEventArgs
 from System.Windows.Documents import Run, TextElement
 from System.Windows.Controls.Primitives import DataGridRowHeader
 from System.Windows.Input import Cursors, Key, Keyboard, ModifierKeys
@@ -26,6 +29,7 @@ from Autodesk.Revit.DB import ElementId
 
 from pyrevit import forms, script
 
+from flylow_ui import window_place
 from schedule_master import clipboard, config, hints, qa
 from schedule_master.bridge import Bridge
 from schedule_master.doc_watch import DocWatch
@@ -33,10 +37,14 @@ from schedule_master.revit_common import make_eid
 from schedule_master.revit_reader import (
     eligible_schedules, parse_requests, read_schedule, schedule_element_ids,
 )
-from schedule_master.table_model import full_rows
+from schedule_master.table_model import (
+    EDITOR_CHECK, EDITOR_LIST, full_rows,
+)
 from schedule_master.revit_writer import preflight, save
 from schedule_master.ui import theme
-from schedule_master.ui.grid_adapter import GridAdapter
+from schedule_master.ui.grid_adapter import (
+    GridAdapter, editor_text, find_child,
+)
 from schedule_master.ui.review_dialog import ReviewDialog
 
 XAML = os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -114,6 +122,10 @@ class MainWindow(forms.WPFWindow):
         self.MainGrid.AddHandler(ScrollViewer.ScrollChangedEvent,
                                  ScrollChangedEventHandler(self.on_grid_moved))
         self.MainGrid.SizeChanged += self.on_grid_moved
+        self.MainGrid.PreparingCellForEdit += self.on_preparing_edit
+        # Yes/No checkboxes in cells: their clicks bubble up to the grid.
+        self.MainGrid.AddHandler(ButtonBase.ClickEvent,
+                                 RoutedEventHandler(self.on_cell_check))
         self.PreviewKeyDown += self.on_window_key
         self.Closing += self.on_closing
         self.Closed += self.on_closed
@@ -212,8 +224,14 @@ class MainWindow(forms.WPFWindow):
     # ----- window size ---------------------------------------------------------
 
     def _restore_size(self):
+        """Reopen where it was closed (position, size, maximised), if that
+        spot is still on a connected monitor; else centred. Before v3.2.0
+        only the size was kept: that still applies, centred."""
         try:
             cfg = script.get_config()
+            if window_place.restore(self, cfg, config.WINDOW_OPTION,
+                                    min_size=config.WINDOW_MIN_SIZE):
+                return
             width = float(cfg.get_option("window_width", 0))
             height = float(cfg.get_option("window_height", 0))
             if width > 400 and height > 300:
@@ -224,8 +242,7 @@ class MainWindow(forms.WPFWindow):
     def _save_size(self):
         try:
             cfg = script.get_config()
-            cfg.set_option("window_width", int(self.ActualWidth))
-            cfg.set_option("window_height", int(self.ActualHeight))
+            window_place.remember(self, cfg, config.WINDOW_OPTION)
             script.save_config()
         except Exception:
             pass
@@ -313,6 +330,10 @@ class MainWindow(forms.WPFWindow):
         self.fill_rect = None
         self.FillHandle.Visibility = Visibility.Collapsed
         self.adapter.build(model)
+        if self.adapter.template_error:
+            self.logger.warning(u"Dropdown cells fell back to plain text:\n"
+                                + self.adapter.template_error)
+            self.adapter.template_error = None
         ids = set(row.element_id for row in model.rows)
         ids.update(row.type_id for row in model.rows if row.type_id is not None)
         self.watch.loaded_ids = ids
@@ -495,13 +516,91 @@ class MainWindow(forms.WPFWindow):
         if args.EditAction != DataGridEditAction.Commit:
             return
         r, c = self._cell_at(args.Row.Item, args.Column)
-        text = args.EditingElement.Text
+        text = editor_text(args.EditingElement)
+        if text is None:
+            return
+        if not self.model.accepts(c, text):
+            # List-only and Yes/No cells: like Revit, a value that isn't on
+            # the list reverts to what was there.
+            self.status(self.model.reject_message(c, text))
+            self.later(lambda: self.adapter.refresh_keys(
+                [(m, c) for m in self.model.members(r)]))
+            return
 
         def apply():
             self.MainGrid.CommitEdit(DataGridEditingUnit.Row, True)
             self.after_change(self.model.set_text(r, c, text), [(r, c)])
 
         self.later(apply)
+
+    def on_preparing_edit(self, sender, args):
+        """A dropdown cell starts editing: fill its list (the model's list,
+        Yes/No, or values already in the column), carry over the key that
+        started the edit, and open the list for list-only cells."""
+        if self.model is None:
+            return
+        combo = find_child(args.EditingElement, ComboBox)
+        if combo is None:
+            return
+        try:
+            r, c = self._cell_at(args.Row.Item, args.Column)
+            items = List[str]()
+            for label in self.model.dropdown(c):
+                items.Add(label)
+            current = self.model.cell_text(r, c)
+            combo.ItemsSource = items
+            typed = args.EditingEventArgs
+            start_text = (typed.Text if isinstance(typed,
+                                                   TextCompositionEventArgs)
+                          else current)
+            combo.Text = u"" if start_text == u"<varies>" else start_text
+            strict = self.model.editor(c) in (EDITOR_LIST, EDITOR_CHECK)
+
+            def focus():
+                combo.ApplyTemplate()
+                box = combo.Template.FindName("PART_EditableTextBox", combo)
+                if isinstance(box, TextBox):
+                    box.Focus()
+                    if isinstance(typed, TextCompositionEventArgs):
+                        box.CaretIndex = len(box.Text or u"")
+                    else:
+                        box.SelectAll()
+                else:
+                    combo.Focus()
+                if strict and not isinstance(typed, TextCompositionEventArgs):
+                    combo.IsDropDownOpen = True
+
+            self.later(focus, DispatcherPriority.Loaded)
+        except Exception:
+            self.logger.error(u"Couldn't prepare the dropdown:\n"
+                              + traceback.format_exc())
+
+    def on_cell_check(self, sender, args):
+        """Click on a Yes/No checkbox in a cell: flip it through the model
+        (locks, grouped rows and undo all apply), then hand the box back to
+        its template so it shows the model's value."""
+        box = args.OriginalSource
+        if not isinstance(box, CheckBox) or getattr(box, "Tag", None) \
+                != u"yesno":
+            return
+        args.Handled = True
+        box.ClearValue(ToggleButton.IsCheckedProperty)
+        if self.model is None or self.busy or self.locked:
+            self.status(u"Editing is paused right now.")
+            return
+        node = box
+        while node is not None and not isinstance(node, DataGridCell):
+            node = VisualTreeHelper.GetParent(node)
+        if node is None or node.Column is None:
+            return
+        g = self.adapter.row_index(box.DataContext)
+        c = self.adapter.column_index(node.Column)
+        reason = self.model.lock_reason(g, c)
+        if reason:
+            self.status(u"Locked: " + reason)
+            return
+        self.after_change(self.model.toggle_yesno(g, c),
+                          [(m, c) for m in self.model.members(g)])
 
     def after_change(self, result, extra_keys=()):
         keys = set(result.keys)
@@ -549,6 +648,8 @@ class MainWindow(forms.WPFWindow):
                                                               "right"))
         elif key == Key.Delete:
             self.run_edit(self.delete_or_clear)
+        elif key == Key.Space and not _ctrl() and self._yesno_selected():
+            self.run_edit(self.model.toggle_yesno_cells)
         elif _ctrl() and key == Key.Z:
             self.run_edit(lambda sel, vr, vc: self.model.undo())
         elif _ctrl() and key == Key.Y:
@@ -557,6 +658,13 @@ class MainWindow(forms.WPFWindow):
             handled = False
         if handled:
             args.Handled = True
+
+    def _yesno_selected(self):
+        """True when the selection holds a Yes/No cell (Space ticks it);
+        otherwise Space types into the cell as usual."""
+        selected, _, vis_cols = self.adapter.selection()
+        return any(self.model.editor(vis_cols[vc]) == EDITOR_CHECK
+                   for _, vc in selected)
 
     def on_window_key(self, sender, args):
         if args.Key == Key.S and _ctrl():
@@ -963,11 +1071,13 @@ class MainWindow(forms.WPFWindow):
         self.MainGrid.CommitEdit(DataGridEditingUnit.Row, True)
         item["checked"] = checked
         if item["column"] is not None:
-            # Already read: showing or hiding it is instant.
+            # Already read: showing or hiding it is instant. Rebuild the
+            # list so labels that depend on the tick ("tool only") follow.
             self.adapter.set_column_shown(item["column"], checked)
             self.fill_rect = None
             self.FillHandle.Visibility = Visibility.Collapsed
-            self.show_pane_counts()
+            self.pane_items = qa.pane_items(model.available, model.columns)
+            self.later(self.fill_params)
             self.show_row_count()
             return
         if not checked:

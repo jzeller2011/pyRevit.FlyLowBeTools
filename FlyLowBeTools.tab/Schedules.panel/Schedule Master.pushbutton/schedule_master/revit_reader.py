@@ -15,6 +15,8 @@ from System.Collections.Generic import List
 
 from schedule_master import config, qa
 from schedule_master import values as V
+from schedule_master.choices import settle_columns
+from schedule_master.revit_choices import ChoiceSource
 from schedule_master.revit_common import (
     FailureRecorder, ParamResolver, eid_value, is_invalid, make_eid,
     param_kind, read_param, spec_type_id,
@@ -297,7 +299,8 @@ def _related_element(element, field_type):
         return None
 
 
-def _read_cell(doc, resolver, element, type_element, row_in_group, column):
+def _read_cell(doc, resolver, element, type_element, row_in_group, column,
+               lists=None):
     if column.lock_reason:
         if column.param_id is None:
             return Cell(None, CALC_TEXT, V.KIND_NONE)
@@ -317,7 +320,16 @@ def _read_cell(doc, resolver, element, type_element, row_in_group, column):
     if param.IsReadOnly:
         lock = u"Read-only parameter."
     elif kind == V.KIND_NONE:
-        lock = u"Element references (Level, Phase...) can't be edited in v1."
+        lock = u"This kind of value can't be edited here."
+    if (lists is not None and column.choices is None
+            and kind in (V.KIND_INTEGER, V.KIND_ELEMENT)
+            and column.key not in lists.tried):
+        # The first element that has the parameter decides the column's
+        # list (Workset, Phase, Level, Material). Element references with
+        # no list are locked by settle_columns once every row is read.
+        column.choices = lists.source.for_param(param)
+        if column.choices is not None or kind == V.KIND_INTEGER:
+            lists.tried.add(column.key)
     elif row_in_group and not column.is_type and not getattr(
             param.Definition, "VariesAcrossGroups", True):
         lock = (u"In a model group, and this parameter is the same for "
@@ -327,6 +339,14 @@ def _read_cell(doc, resolver, element, type_element, row_in_group, column):
     if column.kind == V.KIND_NONE and kind != V.KIND_NONE:
         column.kind = kind
     return Cell(raw, text, kind, lock)
+
+
+class _Lists(object):
+    """Choice lists for one read, and the columns already settled."""
+
+    def __init__(self, doc):
+        self.source = ChoiceSource(doc)
+        self.tried = set()
 
 
 MAX_KEY_COLUMNS = 6
@@ -501,6 +521,7 @@ def read_schedule(doc, schedule_id, options=None):
     _extra_columns(columns, options.extra)
 
     resolver = ParamResolver(doc)
+    lists = _Lists(doc)
     sort_fields = _sort_fields(definition, field_ids)
     type_cache = {}
     workshared = doc.IsWorkshared
@@ -546,7 +567,7 @@ def read_schedule(doc, schedule_id, options=None):
                 cells.append(Cell(None, scheme_name, V.KIND_NONE))
             else:
                 cells.append(_read_cell(doc, resolver, element, type_element,
-                                        in_group, column))
+                                        in_group, column, lists))
         row = Row(element_value, element.UniqueId, type_value, cells, owner,
                   in_group, group_key=_group_key(resolver, element,
                                                  type_element, cells,
@@ -554,6 +575,8 @@ def read_schedule(doc, schedule_id, options=None):
         row.left = left
         row.excluded = reasons
         rows.append(row)
+
+    settle_columns(columns, rows)
 
     try:
         shown = _fill_from_schedule_text(schedule, definition, columns, rows)

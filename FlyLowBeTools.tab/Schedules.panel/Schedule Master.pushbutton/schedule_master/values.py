@@ -7,9 +7,14 @@ KIND_STRING = "string"
 KIND_INTEGER = "integer"
 KIND_YESNO = "yesno"
 KIND_DOUBLE = "double"
-KIND_NONE = "none"  # not editable (ElementId, no storage, calculated)
+# An element reference (Phase, Level, Material...): raw is the element id
+# number. Editable only through a list of choices (see choices.py); the
+# reader locks it when it has none.
+KIND_ELEMENT = "element"
+KIND_NONE = "none"  # not editable (no storage, calculated)
 
-EDITABLE_KINDS = (KIND_STRING, KIND_INTEGER, KIND_YESNO, KIND_DOUBLE)
+EDITABLE_KINDS = (KIND_STRING, KIND_INTEGER, KIND_YESNO, KIND_DOUBLE,
+                  KIND_ELEMENT)
 
 INT_MIN = -2 ** 31
 INT_MAX = 2 ** 31 - 1

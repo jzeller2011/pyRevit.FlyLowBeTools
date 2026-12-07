@@ -18,7 +18,7 @@ Nothing is installed. Per-library indexes and thumbnails are cached in
 %APPDATA%\\ValetLite.
 """
 __title__ = "Valet\nLite"
-VERSION = "2.4.2"
+VERSION = "2.5.0"
 __persistentengine__ = True   # the window stays open, so the engine must stay alive
 
 import os
@@ -44,7 +44,7 @@ from System.ComponentModel import INotifyPropertyChanged, PropertyChangedEventAr
 from System.Diagnostics import Process
 from System.IO import DirectoryInfo, EnumerationOptions, File
 from System.Text import UTF8Encoding
-from System.Windows import SystemParameters, WindowState, WindowStartupLocation
+from System.Windows import SystemParameters, WindowState
 from System.Windows.Controls import CheckBox, ScrollViewer, TextBox, TreeViewItem
 from System.Windows.Input import Key, Keyboard, MouseButtonState
 from System.Windows.Media import ColorConverter, SolidColorBrush, VisualTreeHelper
@@ -56,6 +56,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from flylow_ui import palette as house  # noqa: E402  (extension lib/, on every bundle's path)
+from flylow_ui import window_place  # noqa: E402
 import valet_model as vm  # noqa: E402
 from valet_folders import (  # noqa: E402
     FolderFilter, format_excluded, lib_key, norm_rel, parse_excluded,
@@ -2232,16 +2233,9 @@ class ValetWindow(forms.WPFWindow):
 
     # window state ------------------------------------------------------
     def restore_geometry(self):
-        raw = cfg.get_option("window", "") or ""
-        try:
-            l, t, w, h = [float(x) for x in raw.split(",")]
-        except Exception:
-            return
-        vl, vt = SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop
-        vw, vh = SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight
-        if w >= 600 and h >= 400 and l >= vl - 50 and t >= vt - 50 and l + 100 <= vl + vw and t + 100 <= vt + vh:
-            self.WindowStartupLocation = WindowStartupLocation.Manual
-            self.Left, self.Top, self.Width, self.Height = l, t, w, h
+        """Reopen where it was closed (size and maximised state too), as
+        long as that spot is on a connected monitor; else centred."""
+        window_place.restore(self, cfg, "window", min_size=(600, 400))
 
     def _on_closed(self, sender, args):
         self._closed = True
@@ -2251,12 +2245,8 @@ class ValetWindow(forms.WPFWindow):
         self.loader.stop()
         if self.scanner:
             self.scanner.stop()   # it saves its progress before exiting
-        try:
-            if self.WindowState == WindowState.Normal:
-                cfg.window = u"{},{},{},{}".format(int(self.Left), int(self.Top), int(self.Width), int(self.Height))
-                save_cfg()
-        except Exception:
-            pass
+        window_place.remember(self, cfg, "window")
+        save_cfg()
         try:
             AppDomain.CurrentDomain.SetData(APPDOMAIN_KEY, None)
         except Exception:

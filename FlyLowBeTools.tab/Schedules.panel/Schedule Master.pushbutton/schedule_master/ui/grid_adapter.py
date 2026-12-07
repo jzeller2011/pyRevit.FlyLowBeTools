@@ -19,12 +19,95 @@ from System.Windows import (
     TextDecorations, Visibility,
 )
 from System.Windows.Controls import (
-    Control, DataGridCell, DataGridLength, DataGridTextColumn, TextBlock,
-    ToolTipEventHandler,
+    ComboBox, Control, DataGridCell, DataGridLength, DataGridTemplateColumn,
+    DataGridTextColumn, TextBlock, ToolTipEventHandler,
 )
 from System.Windows.Data import Binding, BindingMode, UpdateSourceTrigger
+from System.Windows.Markup import XamlReader
+from System.Windows.Media import VisualTreeHelper
 
 from schedule_master import config
+from schedule_master import table_model as TM
+
+_NS = (u'xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" '
+       u'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"')
+
+# Display: the cell text, struck through on rows marked for deletion (as
+# the text columns' ElementStyle does).
+_TEXT_TEMPLATE = u"""<DataTemplate {ns}>
+  <TextBlock Text="{{Binding {c}, Mode=OneWay}}" Margin="2,0,2,0">
+    <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers>
+      <DataTrigger Binding="{{Binding {s}}}" Value="deleted">
+        <Setter Property="TextDecorations" Value="Strikethrough"/>
+      </DataTrigger>
+    </Style.Triggers></Style></TextBlock.Style>
+  </TextBlock>
+</DataTemplate>"""
+
+# Display for Yes/No: a checkbox read from the cell text (<varies> shows
+# the in-between state). The window handles clicks (ButtonBase.Click
+# bubbles to the grid) and the model decides; the box never stores a value
+# of its own.
+_CHECK_TEMPLATE = u"""<DataTemplate {ns}>
+  <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+            Focusable="False" IsThreeState="True" Tag="yesno">
+    <CheckBox.Style><Style TargetType="CheckBox">
+      <Setter Property="IsChecked" Value="{{x:Null}}"/>
+      <Style.Triggers>
+        <DataTrigger Binding="{{Binding {c}}}" Value="Yes">
+          <Setter Property="IsChecked" Value="True"/>
+        </DataTrigger>
+        <DataTrigger Binding="{{Binding {c}}}" Value="No">
+          <Setter Property="IsChecked" Value="False"/>
+        </DataTrigger>
+        <DataTrigger Binding="{{Binding {s}}}" Value="deleted">
+          <Setter Property="Opacity" Value="0.4"/>
+        </DataTrigger>
+      </Style.Triggers>
+    </Style></CheckBox.Style>
+  </CheckBox>
+</DataTemplate>"""
+
+# Editing: a dropdown you can type in. Its items are filled when editing
+# starts (window.on_preparing_edit). One-way: the typed value reaches the
+# table only through the model, so a refused value never shows.
+_COMBO_TEMPLATE = u"""<DataTemplate {ns}>
+  <ComboBox IsEditable="True" IsTextSearchEnabled="True"
+            StaysOpenOnEdit="True" Tag="cell-editor"
+            Text="{{Binding {c}, Mode=OneWay}}"/>
+</DataTemplate>"""
+
+
+def _template(source, c):
+    return XamlReader.Parse(source.format(ns=_NS, c=_col_name(c),
+                                          s=_state_name(c)))
+
+
+def find_child(node, kind):
+    """First descendant of `node` (itself included) of a .NET type."""
+    if node is None:
+        return None
+    if isinstance(node, kind):
+        return node
+    try:
+        count = VisualTreeHelper.GetChildrenCount(node)
+    except Exception:
+        return None
+    for i in range(count):
+        found = find_child(VisualTreeHelper.GetChild(node, i), kind)
+        if found is not None:
+            return found
+    return None
+
+
+def editor_text(element):
+    """Text in a cell's editing element: a TextBox (text columns) or the
+    dropdown inside a template column's ContentPresenter."""
+    text = getattr(element, "Text", None)
+    if text is not None:
+        return text
+    combo = find_child(element, ComboBox)
+    return combo.Text if combo is not None else None
 
 
 def _col_name(c):
@@ -50,6 +133,7 @@ class GridAdapter(object):
         self.model = None
         self.table = None
         self.datarows = []
+        self.template_error = None  # why a dropdown column fell back
 
     # ----- build -------------------------------------------------------------
 
@@ -131,14 +215,10 @@ class GridAdapter(object):
         grid.ItemsSource = None
         grid.Columns.Clear()
         for c, column in enumerate(model.columns):
-            grid_column = DataGridTextColumn()
+            grid_column = self._make_column(model, c)
             grid_column.Header = self._header(column)
             grid_column.Visibility = (Visibility.Visible if column.shown
                                       else Visibility.Collapsed)
-            binding = Binding(_col_name(c))
-            binding.Mode = BindingMode.TwoWay
-            binding.UpdateSourceTrigger = UpdateSourceTrigger.LostFocus
-            grid_column.Binding = binding
             grid_column.SortMemberPath = _col_name(c)
             longest = max([len(column.heading)] + [
                 len(model.cell(r, c).text) for r in range(min(200, len(model.rows)))])
@@ -148,12 +228,37 @@ class GridAdapter(object):
                                                        width)))
             grid_column.IsReadOnly = bool(column.lock_reason)
             grid_column.CellStyle = self._cell_style(c, bool(column.lock_reason))
-            grid_column.ElementStyle = self._text_style(c)
+            if isinstance(grid_column, DataGridTextColumn):
+                grid_column.ElementStyle = self._text_style(c)
             grid.Columns.Add(grid_column)
         # The row header shows how many elements a grouped row holds.
         grid.RowHeaderWidth = 34 if grouped else 18
         self.table = table
         grid.ItemsSource = table.DefaultView
+
+    def _make_column(self, model, c):
+        """A grid column whose editor matches Revit's schedule: a dropdown
+        for list-only and text columns, a checkbox for Yes/No, plain typing
+        for numbers and lengths (and for locked columns)."""
+        editor = model.editor(c)
+        if editor in (TM.EDITOR_LIST, TM.EDITOR_SUGGEST, TM.EDITOR_CHECK):
+            try:
+                column = DataGridTemplateColumn()
+                column.CellTemplate = _template(
+                    _CHECK_TEMPLATE if editor == TM.EDITOR_CHECK
+                    else _TEXT_TEMPLATE, c)
+                column.CellEditingTemplate = _template(_COMBO_TEMPLATE, c)
+                return column
+            except Exception:
+                # Fall back to a plain text column; the window logs why.
+                import traceback
+                self.template_error = traceback.format_exc()
+        column = DataGridTextColumn()
+        binding = Binding(_col_name(c))
+        binding.Mode = BindingMode.TwoWay
+        binding.UpdateSourceTrigger = UpdateSourceTrigger.LostFocus
+        column.Binding = binding
+        return column
 
     @staticmethod
     def _header(column):
