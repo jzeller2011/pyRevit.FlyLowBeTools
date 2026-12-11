@@ -1,0 +1,123 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Print Set"
+        Width="980" Height="700" MinWidth="720" MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False" ResizeMode="CanResize"
+        FontFamily="Segoe UI" FontSize="12"
+        Background="{DynamicResource Bg}"
+        Foreground="{DynamicResource Fg}">
+    <Grid Margin="12,10,12,6">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Which master sets this print goes into -->
+        <Border Grid.Row="0" Style="{DynamicResource Section}" Margin="0,0,0,8">
+            <DockPanel>
+                <Button x:Name="SettingsButton" DockPanel.Dock="Right" Content="Settings..." VerticalAlignment="Top"
+                        ToolTip="Master sets, folders, schedules and name patterns for this project. Shift-click on the button opens it too."/>
+                <StackPanel>
+                    <TextBlock Text="Update these master sets" Style="{DynamicResource Heading}"/>
+                    <WrapPanel x:Name="SetsPanel" Margin="0,2,0,0"/>
+                    <TextBlock x:Name="SetsNote" Style="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Tick helpers and search -->
+        <DockPanel Grid.Row="1" Margin="0,0,0,6">
+            <TextBlock Text="Tick:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+            <ComboBox x:Name="TickBox" Width="330" DockPanel.Dock="Left"
+                      ToolTip="Tick sheets in one go: every sheet on a revision, sheets not printed or revised since their last print, everything in the master's schedule, or a saved Revit sheet set. Then adjust by hand."/>
+            <TextBlock x:Name="CountText" DockPanel.Dock="Right" Style="{DynamicResource Muted}"
+                       VerticalAlignment="Center" Margin="10,0,0,0"/>
+            <Grid Margin="10,0,0,0">
+                <TextBox x:Name="SearchBox" Padding="4,3"
+                         ToolTip="Show only sheets whose number, name, status or last issuance contain every word typed. Esc clears."/>
+                <TextBlock x:Name="SearchHint" Text="Filter sheets (Ctrl+F)" Margin="7,0,0,0"
+                           VerticalAlignment="Center" IsHitTestVisible="False" Style="{DynamicResource Muted}"/>
+            </Grid>
+        </DockPanel>
+
+        <DataGrid x:Name="SheetGrid" Grid.Row="2" Style="{DynamicResource EditorGrid}"
+                  AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                  SelectionMode="Extended" HeadersVisibility="Column"
+                  ToolTip="Tick the sheets to print. Space ticks or unticks the selected rows.">
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Header="Print" Width="44" SortMemberPath="Print">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding Print, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                      HorizontalAlignment="Center"
+                                      ToolTip="Print this sheet."/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Number" Binding="{Binding Number}" IsReadOnly="True" Width="90"/>
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" IsReadOnly="True" Width="2*"/>
+                <DataGridTextColumn Header="Current rev" Binding="{Binding Rev}" IsReadOnly="True" Width="80"/>
+                <DataGridTextColumn Header="In master" Binding="{Binding InMaster}" IsReadOnly="True" Width="*"/>
+                <DataGridTextColumn Header="Last issuance" Binding="{Binding Last}" IsReadOnly="True" Width="*"/>
+                <DataGridTextColumn Header="Status" Binding="{Binding Status}" IsReadOnly="True" Width="100"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- The issuance -->
+        <Border Grid.Row="3" Style="{DynamicResource Section}" Margin="0,8,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="110"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock Text="Description:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox x:Name="DescriptionBox" Grid.Column="1" Padding="4,2"
+                         ToolTip="What this issuance is, e.g. Bulletin 2 or 100% CD. Fills {description} in the folder and PDF names."/>
+                <TextBlock Grid.Column="2" Text="Date:" VerticalAlignment="Center" Margin="12,0,8,0"/>
+                <TextBox x:Name="DateBox" Grid.Column="3" Padding="4,2"
+                         ToolTip="Issue date, as YYYY-MM-DD. Fills {date}."/>
+                <CheckBox x:Name="IssuePdfBox" Grid.Row="1" Grid.ColumnSpan="4" Margin="0,8,0,0"
+                          Content="Also save the sheets printed now as one PDF in the issuance folder"
+                          ToolTip="A combined PDF of just this issuance, named by the Issuance PDF pattern in Settings. It's never mistaken for a sheet."/>
+                <TextBlock x:Name="FolderText" Grid.Row="2" Grid.ColumnSpan="4" Style="{DynamicResource Muted}"
+                           TextWrapping="Wrap" Margin="0,6,0,0"/>
+            </Grid>
+        </Border>
+
+        <DockPanel Grid.Row="4" Margin="0,10,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="RebuildButton" Content="Rebuild masters only"
+                        ToolTip="Print nothing: rebuild the ticked master sets from the PDFs already in their folders. Use after a schedule changes or a consultant's sheets are added."/>
+                <Button x:Name="PrintButton" Content="Print" IsDefault="True" Style="{DynamicResource AccentButton}"
+                        ToolTip="Print the ticked sheets into a new issuance folder, then rebuild the ticked master sets. Ctrl+Enter does the same."/>
+                <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Margin="0"
+                        ToolTip="Close without printing. Esc does the same."/>
+            </StackPanel>
+            <Border x:Name="HelpMark" DockPanel.Dock="Left" Width="16" Height="16" CornerRadius="8"
+                    BorderThickness="1" BorderBrush="{DynamicResource FgMuted}" Margin="0,0,6,0"
+                    VerticalAlignment="Center" Background="Transparent"
+                    ToolTipService.ShowDuration="60000" ToolTipService.InitialShowDelay="100">
+                <TextBlock Text="?" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Style="{DynamicResource Muted}"/>
+            </Border>
+            <TextBlock x:Name="HintText" VerticalAlignment="Center" FontSize="10" TextWrapping="Wrap"
+                       Foreground="{DynamicResource FgMuted}" IsHitTestVisible="False"/>
+        </DockPanel>
+
+        <TextBlock Grid.Row="5" Text="Fly Low, Be Cool" Foreground="{DynamicResource Tagline}"
+                   FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                   Margin="0,6,0,0" IsHitTestVisible="False"/>
+    </Grid>
+</Window>

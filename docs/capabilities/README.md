@@ -14,6 +14,7 @@ What each program we build tools around is **documented** to do, written down on
 | Revit schedules (fields, filters, area schedules) | [revit-schedules.md](revit-schedules.md) |
 | Revit colour schemes (ColorFillScheme, entries, SetEntries) | [revit-color-schemes.md](revit-color-schemes.md) |
 | Revit view windows (tabs, tiling, floating views, AvalonDock) | [revit-view-windows.md](revit-view-windows.md) |
+| Revit sheets, Sheet List schedules and PDF export | [revit-sheets-pdf.md](revit-sheets-pdf.md) |
 
 ## The rule
 

@@ -1,0 +1,293 @@
+# -*- coding: utf-8 -*-
+"""One Print Set run: print the ticked sheets into a new issuance folder,
+then rebuild each chosen master. Pure Python: Revit export and PDF
+merging are passed in, so the whole flow is tested in CPython.
+
+    report = job.run(spec, settings, sheets, export, merge, progress)
+
+spec      Spec (what the window collected)
+settings  config dict
+sheets    sheet number -> object with .number .name .placeholder .tokens()
+export    export(sheet, folder, stem, pdf_setup) -> path of the PDF written
+merge     merge([(path, bookmark)], out_path, bookmarks) -> pdf_ops.MergeResult
+progress  progress(done, total, text) -> False to stop (optional)
+"""
+import datetime
+import os
+
+from flylow_printset import files, issuelog, naming, plan, scan
+
+
+class Spec(object):
+
+    def __init__(self, sets, numbers=(), description=u"", date=None,
+                 issue_pdf=True, orders=None, project=None):
+        self.sets = list(sets)            # master set names to update
+        self.numbers = list(numbers)      # sheets to print ([] = rebuild only)
+        self.description = description
+        self.date = date or datetime.date.today()
+        self.issue_pdf = issue_pdf
+        self.orders = orders or {}        # set name -> schedule order
+        self.project = project or {}      # {project}, {projectname}
+
+
+class SetReport(object):
+
+    def __init__(self, name, master):
+        self.name = name
+        self.master = master
+        self.plan = None
+        self.pages = 0
+        self.failed = []          # (path, message) PDFs that couldn't be read
+        self.backup = None
+        self.error = u""
+        self.unmatched = 0
+
+
+class Report(object):
+
+    def __init__(self):
+        self.issuance_folders = []    # paths created or added to
+        self.printed = []             # (number, path)
+        self.failed = []              # (number, message)
+        self.placeholders = []        # numbers skipped: placeholder sheets
+        self.issue_pdfs = []
+        self.sets = []                # SetReport
+        self.warnings = []
+        self.stopped = False
+        self.blocked = []             # reasons nothing was done
+
+
+def _norm(path):
+    return os.path.normcase(os.path.normpath(path or u""))
+
+
+def preflight(spec, settings):
+    """Reasons the run can't start (empty list = go)."""
+    reasons = []
+    for name in spec.sets:
+        s = _find(settings, name)
+        if s is None:
+            reasons.append(u"Master set “{0}” no longer exists.".format(name))
+            continue
+        if files.is_locked(s["master"]):
+            reasons.append(u"{0} is open in another program (Bluebeam or "
+                           u"Acrobat?). Close it and try again.".format(
+                               s["master"]))
+        if spec.numbers and not (s.get("folder") or u"").strip():
+            reasons.append(u"“{0}” has no sheet folder.".format(name))
+    if spec.numbers and not naming.file_name(
+            settings["issuance_folder"],
+            _values(spec, None, u""), spec.date):
+        reasons.append(u"The issuance folder name comes out empty: type a "
+                       u"description, or change the pattern in Settings.")
+    return reasons
+
+
+def issuance_name(spec, settings, set_name=u""):
+    return naming.file_name(settings["issuance_folder"],
+                            _values(spec, None, set_name), spec.date)
+
+
+def run(spec, settings, sheets, export, merge, progress=None, user=None,
+        now=None):
+    report = Report()
+    report.blocked = preflight(spec, settings)
+    if report.blocked:
+        return report
+    user = user or _user()
+    now = now or datetime.datetime.now()
+    targets = [_find(settings, n) for n in spec.sets]
+
+    total = len(spec.numbers) + len(targets)
+    step = [0]
+
+    def tick(text):
+        step[0] += 1
+        if progress is not None and progress(step[0], total, text) is False:
+            report.stopped = True
+        return not report.stopped
+
+    if spec.numbers:
+        _print(spec, settings, sheets, export, merge, targets, report, tick,
+               user, now)
+    for s in targets:
+        if report.stopped:
+            break
+        tick(u"Rebuilding {0}".format(s["name"]))
+        report.sets.append(_rebuild(s, spec, settings, sheets, merge, now))
+    return report
+
+
+# ----- printing -------------------------------------------------------------
+
+def _print(spec, settings, sheets, export, merge, targets, report, tick,
+           user, now):
+    # Sets that share a folder share one issuance folder and one export.
+    groups = []
+    for s in targets:
+        for g in groups:
+            if _norm(g[0]["folder"]) == _norm(s["folder"]):
+                g.append(s)
+                break
+        else:
+            groups.append([s])
+    order = _print_order(spec)
+    for gi, group in enumerate(groups):
+        lead = group[0]
+        setups = set(s.get("pdf_setup") or u"" for s in group)
+        if len(setups) > 1:
+            report.warnings.append(
+                u"{0} share a folder but use different PDF setups; sheets "
+                u"were printed once with “{1}”.".format(
+                    u", ".join(s["name"] for s in group),
+                    lead.get("pdf_setup") or u"Revit defaults"))
+        name = issuance_name(spec, settings, lead["name"])
+        folder = os.path.join(lead["folder"], name)
+        if not os.path.isdir(folder):
+            os.makedirs(folder)
+        report.issuance_folders.append(folder)
+        printed = []
+        revs = {}
+        for number in order:
+            if gi == 0 and not tick(u"Printing {0}".format(number)):
+                break
+            if report.stopped:
+                break
+            sheet = sheets.get(number)
+            if sheet is None:
+                report.failed.append((number, u"Sheet not found."))
+                continue
+            if sheet.placeholder:
+                if gi == 0:
+                    report.placeholders.append(number)
+                continue
+            stem = naming.file_name(settings["sheet_file"],
+                                    _values(spec, sheet, lead["name"]),
+                                    spec.date) or naming.clean(number)
+            try:
+                path = export(sheet, folder, stem, lead.get("pdf_setup"))
+            except Exception as exc:
+                report.failed.append((number, u"{0}".format(exc)))
+                continue
+            printed.append((number, path))
+            revs[number] = sheet.tokens().get(u"rev") or u"-"
+            report.printed.append((number, path))
+        issue_pdf = u""
+        if spec.issue_pdf and printed and (settings.get("issue_pdf") or
+                                           u"").strip():
+            issue_name = naming.file_name(settings["issue_pdf"],
+                                          _values(spec, None, lead["name"]),
+                                          spec.date)
+            if issue_name:
+                issue_pdf = issue_name + u".pdf"
+                out = os.path.join(folder, issue_pdf)
+                entries = [(p, _bookmark(sheets, n)) for n, p in printed]
+                res = merge(entries, files.temp_beside(out), True)
+                if res.pages:
+                    files.replace(files.temp_beside(out), out)
+                    report.issue_pdfs.append(out)
+                for path, msg in res.failed:
+                    report.warnings.append(u"{0} left out of the issuance "
+                                           u"PDF: {1}".format(path, msg))
+        log = issuelog.load(lead["folder"])
+        issuelog.add(log, {
+            "folder": name, "date": spec.date.strftime("%Y-%m-%d"),
+            "time": now.strftime("%H:%M"), "by": user,
+            "description": spec.description,
+            "sets": [s["name"] for s in group], "issue_pdf": issue_pdf,
+            "sheets": revs})
+        try:
+            issuelog.save(lead["folder"], log)
+        except (IOError, OSError) as exc:
+            report.warnings.append(u"The issuance log couldn't be saved: "
+                                   u"{0}".format(exc))
+        if report.stopped:
+            break
+
+
+def _print_order(spec):
+    """Ticked sheets in the first target set's schedule order, then the
+    rest in natural order."""
+    first = spec.orders.get(spec.sets[0], []) if spec.sets else []
+    pos = dict((n, i) for i, n in enumerate(first))
+    return sorted(spec.numbers, key=lambda n: (
+        pos.get(n, len(pos)), naming.natural_key(n)))
+
+
+# ----- rebuilding a master -------------------------------------------------------
+
+def _rebuild(s, spec, settings, sheets, merge, now):
+    rep = SetReport(s["name"], s["master"])
+    order = spec.orders.get(s["name"])
+    if not order:
+        rep.error = (u"The schedule “{0}” lists no sheets (or wasn't found), "
+                     u"so the master was left as it was.".format(
+                         s.get("schedule")))
+        return rep
+    matcher = naming.SheetMatcher(list(sheets), settings["sheet_file"],
+                                  settings.get("exclude"))
+    found = scan.scan(s["folder"], matcher)
+    if found.missing_folder:
+        rep.error = u"The sheet folder {0} can't be found.".format(s["folder"])
+        return rep
+    rep.unmatched = len(found.unmatched)
+    names = dict((n, sh.name) for n, sh in sheets.items())
+    rep.plan = plan.build(order, found, names)
+    if not rep.plan.pages:
+        rep.error = u"No PDFs were found for any sheet in the schedule."
+        return rep
+    master = s["master"]
+    folder = os.path.dirname(master)
+    if folder and not os.path.isdir(folder):
+        os.makedirs(folder)
+    tmp = files.temp_beside(master)
+    res = merge([(p.path, p.bookmark) for p in rep.plan.pages], tmp,
+                s.get("bookmarks", True))
+    rep.failed = res.failed
+    if not res.pages:
+        rep.error = u"None of the sheet PDFs could be read."
+        return rep
+    try:
+        rep.backup = files.backup(master, settings.get("history_keep", 10),
+                                  now)
+        files.replace(tmp, master)
+    except (IOError, OSError) as exc:
+        rep.error = u"The master couldn't be replaced: {0}".format(exc)
+        return rep
+    rep.pages = res.pages
+    return rep
+
+
+# ----- helpers ---------------------------------------------------------------
+
+def _find(settings, name):
+    for s in settings.get("sets", []):
+        if s.get("name") == name:
+            return s
+    return None
+
+
+def _values(spec, sheet, set_name):
+    v = dict(spec.project)
+    v[u"description"] = spec.description
+    v[u"set"] = set_name
+    if sheet is not None:
+        v.update(sheet.tokens())
+    return v
+
+
+def _bookmark(sheets, number):
+    s = sheets.get(number)
+    return u"{0} - {1}".format(number, s.name) if s and s.name else number
+
+
+def _user():
+    name = os.environ.get("USERNAME") or os.environ.get("USER")
+    if name:
+        return name
+    try:
+        import getpass
+        return getpass.getuser()
+    except Exception:
+        return u""

@@ -1,0 +1,150 @@
+# Print Set (v0.1)
+
+**FlyLowBeTools → Sheets → Print Set.** Prints sheets for an issuance, one PDF per sheet, into that issuance's own folder. It then rebuilds one or more **master sets**, such as "Contract Documents" or "Client Presentation". Each master always holds the newest PDF of every sheet in its Sheet List schedule, in the schedule's order, with a bookmark per sheet.
+
+- **Click:** opens the print window. Tick the master sets to update, tick the sheets, then Print.
+- **Shift-click**, or **Settings...** in the window: opens the master sets and name patterns. The first run opens Settings first.
+
+**Status:** first build. The logic (naming, folder scan, schedule order, master rebuild, issuance log, the whole print run with a stand-in for Revit) is written and tested in CPython (33 tests). The windows, the Revit export, the settings stored in the model, and PDFsharp inside Revit are written but **untested in Revit**. Anything marked **GUESS** here or in the code needs checking.
+
+## Decisions (Jim, 2026-12-11)
+
+- Use **Revit's own PDF export**. The QA/QC coordinator already uses it.
+- A master's **page order follows a Sheet List schedule**.
+- **Each issuance gets its own folder.** Sheets from every discipline sit side by side in it.
+- A project can have **several master sets**, and the user picks which ones each print updates.
+- **Name patterns are set by the user.**
+- **Sheets are found by file name only.** That way a consultant's combined set can be split into single sheets, named the same way, and dropped into an issuance folder. Combined "revision" PDFs are ignored by name, so they can sit in the folder next to the single sheets.
+
+## How it works
+
+```
+<set's sheet folder>\                      e.g. \\server\2417\Issued\CDs
+    2026-11-20 Permit Set\                 one folder per issuance
+        A2.01 - Floor Plan Level 2.pdf
+        S2.01 - Framing Plan.pdf           a consultant's sheet, split and renamed
+        2417 Permit Set 2026-11-20.pdf     combined set: ignored (no sheet number in front)
+    2026-12-11 Bulletin 2\
+        A2.01 - Floor Plan Level 2.pdf     newer issuance: this one goes in the master
+    _printset_log.json                     who printed what, when, at which revision
+<master path>                              e.g. 2417 CDs - Current.pdf
+<master's folder>\_history\                earlier masters, stamped, last N kept
+```
+
+1. **Print:** each ticked sheet is exported on its own, using `Combine` with `FileName` set to the sheet file pattern, into `<set folder>\<issuance folder>`. Placeholder sheets are skipped, because Revit can't print them. Their PDFs come from consultants.
+2. **Optionally,** the sheets just printed are also joined into one issuance PDF in the same folder. It's recorded in the log, so it's never read as a sheet.
+3. **Rebuild:** for each ticked master set, the tool:
+   - reads its schedule's rows;
+   - takes the newest PDF of each sheet from the set's issuance folders;
+   - backs up the old master;
+   - writes the new one beside it and swaps it in.
+
+   **Rebuild masters only** does just this step, for example after a schedule changes or a consultant's sheets are added.
+
+**Which PDF is "newest":** the issuance date wins, then the file's modified time. The issuance date comes from the log, or else from a date in the folder name (2026-12-11, 2026.12.11, 20261211, 12-11-2026, 12.11.26), or else from the newest file in the folder.
+
+**How a file is matched to a sheet:**
+
+1. Files matching an *Ignore PDFs named* wildcard are skipped first, as are issuance PDFs this tool made.
+2. The *Sheet file* pattern is read backwards: with `{number} - {name}`, the number is whatever comes before " - ".
+3. Otherwise, the file name must start with a sheet number from the model, followed by the end of the name, a space, `-`, `_` or `(`. It can't be followed by `.`, so `A1` never claims `A1.01 ...`. The longest number wins.
+4. Files that match no sheet are listed as unmatched and left out.
+
+Sheets are matched by number, as file names are. Placeholder sheets count, so a consultant's sheets can appear in the schedule and the master as placeholders.
+
+## Settings (Shift-click)
+
+Settings are kept **in the model** (Extensible Storage on Project Information), so everyone on the project sees the same master sets. If the model can't be written, for example because someone else has borrowed Project Information, they're saved for this user only and the tool says so.
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Master sets** (any number) | one, "Contract Documents" | Each has a name, a sheet folder, a master PDF path, a Sheet List schedule, a PDF setup, and bookmarks on or off. |
+| Issuance folder | `{date} {description}` | e.g. `2026-12-11 Bulletin 2` |
+| Sheet file | `{number} - {name}` | Must contain `{number}`. |
+| Issuance PDF | `{project} {description} {date}` | Leave it empty to never make one. |
+| Ignore PDFs named | (empty) | Wildcards, e.g. `*Combined*; *Rev ? Set*` |
+| Backups to keep | 10 | Per master, in `_history\` beside it. |
+
+**Tokens:** `{number} {name} {rev} {revdate} {revdesc} {date} {description} {project} {projectname} {set}`. A date can take a format, such as `{date:%Y%m%d}`. Characters Windows doesn't allow become `-`, and dangling separators left by empty tokens are dropped.
+
+Sets that share a sheet folder share one issuance folder and one export (with the first set's PDF setup). If their PDF setups differ, the tool warns.
+
+## The print window
+
+- **Master sets** to update: tick one or more. The last choice is remembered for each user.
+- **Tick:**
+  - every sheet on a revision;
+  - *Not printed or revised since* (in the master);
+  - everything in the master's schedule;
+  - a saved Revit sheet set;
+  - nothing.
+- **Sheet list:** Number, Name, Current rev, In master, Last issuance, Status. The status is one of:
+  - *Not printed*;
+  - *Revised since*: the current revision differs from the one logged when the newest PDF was printed;
+  - *Up to date*;
+  - *Printed*: a PDF exists but this tool didn't print it, such as a consultant's;
+  - *Placeholder*.
+- **Issuance:** description and date (they fill `{description}` and `{date}`), plus whether to make the issuance PDF. The folder each set will get is shown below. If the folder already exists, the sheets are added to it.
+- **Keys:** Space ticks the selected rows, Ctrl+F filters, Ctrl+Enter prints, Esc closes. The ? at the bottom left lists them.
+- **Results** go to the pyRevit output window, with links to the issuance folder, the issuance PDF and each master. They include sheets that weren't printed, scheduled sheets that were never printed, and printed sheets that aren't in the schedule.
+
+## PDF library
+
+pyRevit runs this in IronPython, so joining PDFs needs a .NET library. The tool uses **PDFsharp 6.2.4** (MIT), .NET 8 build, shipped in `lib/flylow_printset/bin/` with two small Microsoft.Extensions DLLs it depends on. See [bin/README.md](../lib/flylow_printset/bin/README.md) for versions and checksums.
+
+**PDFsharp 6.5.0 on NuGet is AGPL-3.0, so don't upgrade past 6.2.x.** Tests use pypdf instead (CPython). Encrypted or damaged PDFs are skipped and listed.
+
+## Files
+
+| File | What |
+| --- | --- |
+| `FlyLowBeTools.tab/Sheets.panel/Print Set.pushbutton/` | The button (new **Sheets** panel) |
+| `lib/flylow_printset/naming.py` | Patterns, tokens, file name cleaning, matching files to sheets (tested) |
+| `lib/flylow_printset/config.py` | Settings JSON, defaults, checks (tested) |
+| `lib/flylow_printset/scan.py` | The newest PDF per sheet in a set folder (tested) |
+| `lib/flylow_printset/plan.py` | Schedule order from the schedule's cell text; master contents (tested) |
+| `lib/flylow_printset/issuelog.py` | `_printset_log.json` (tested) |
+| `lib/flylow_printset/files.py` | Lock check, backups, safe replace (tested) |
+| `lib/flylow_printset/rows.py` | Sheet list rows, status, Tick choices (tested) |
+| `lib/flylow_printset/job.py` | One print and rebuild run, with export and merge passed in (tested) |
+| `lib/flylow_printset/pdf_ops.py` | Merge: PDFsharp in Revit, pypdf in tests (pypdf path tested) |
+| `lib/flylow_printset/revit_data.py` | Sheets, revisions, sheet sets, schedules, PDF setups, export (Revit, untested) |
+| `lib/flylow_printset/storage.py` | Settings in the model (Revit, untested) |
+| `lib/flylow_printset/app.py`, `print_window.*`, `settings_window.*` | Entry point and windows (Revit, untested) |
+| `dev/make_print_set_icon.py` | Icon generator |
+| `tests/print_set/` | 33 tests |
+
+## Testing in Revit 2025
+
+Use a copy of a project, or a test folder, the first time.
+
+1. Update the extension from this branch, then reload.
+2. **Shift-click Print Set.** Add a master set:
+   - point its sheet folder at an empty test folder;
+   - name the master PDF in a test folder;
+   - pick the project's Sheet List schedule and a PDF setup the QA/QC coordinator uses.
+
+   Save. Does Settings reopen with the same values? Do they show for a colleague who opens the model (synced)?
+3. **Click Print Set.** Tick a revision with a few sheets, type a description, and Print. Check:
+   - the issuance folder and file names;
+   - the paper size and quality, against the coordinator's normal export;
+   - the issuance PDF;
+   - the master: page order should match the schedule, with one bookmark per sheet;
+   - the output window.
+4. **Drop a consultant PDF** into the issuance folder, named like `S2.01 - Framing Plan.pdf`, with S2.01 a placeholder sheet in the schedule. Also drop in a combined PDF named like `2417 Rev 4 Combined.pdf`. Then click **Rebuild masters only**. S2.01 should be in the master, and the combined PDF should not.
+5. **Print one revised sheet** into a new issuance (a later date). The master should swap just that sheet, and the old master should be in `_history\`.
+6. **Open the master** in Bluebeam and try to print again. It should stop before exporting, and say why.
+
+**Untested points to watch:**
+
+- PDFsharp and its dependencies loading in Revit 2025 (`pdf_ops.available()` reports this first).
+- Extensible Storage writes from IronPython.
+- `GetCellText` on the schedule body, with headers and grouping.
+- Whether Revit adds `.pdf` to `FileName` itself (both are handled).
+- Whether `File.Replace` works on the office's network shares.
+- Scanning speed on a big issued folder.
+
+## Next
+
+- **Split a consultant's combined PDF** into single sheets named by the pattern. This could be a second button: pick a PDF, type or pick the sheet number per page, and write the sheets to an issuance folder.
+- Remember the window size and place, and a transmittal from the issuance log.

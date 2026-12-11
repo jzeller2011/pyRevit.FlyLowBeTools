@@ -13,6 +13,7 @@ In-house pyRevit tools for Revit 2025 (pyRevit 6.4, IronPython 2.7), packaged as
 | ColorSchemeCopy (v0.1) | Areas | Copy a colour scheme to other area schemes, Rooms or Spaces (title, Color By parameter and every entry, used or not), with Replace or Merge | [docs/color-scheme-copy.md](docs/color-scheme-copy.md) |
 | Tab Layouts (v0.1) | Tabs | Save the open view tabs as a named layout (tab groups, floating windows, zoom) and open it again later, closing or keeping the tabs you have open | [docs/tab-layouts.md](docs/tab-layouts.md) |
 | Standards Manual (v0.4) | Standards | Browse and search the firm standards and project manual (Word or PDF files) in a window beside Revit, headings, numbering and pictures included | [docs/standards-manual.md](docs/standards-manual.md) |
+| Print Set (v0.1) | Sheets | Print an issuance (one PDF per sheet, in its own folder) and keep master "current set" PDFs up to date with the newest print of every sheet, in Sheet List schedule order | [docs/print-set.md](docs/print-set.md) |
 
 ## Install
 
@@ -46,6 +47,7 @@ FlyLowBeTools.tab/
   Areas.panel/ColorSchemeCopy.pushbutton/
   Tabs.panel/Tab Layouts.pulldown/        Save Layout and Load Layout buttons
   Standards.panel/Standards Manual.pushbutton/
+  Sheets.panel/Print Set.pushbutton/
 startup.py                        runs when pyRevit loads (starts NoMoreCopy1's listener)
 lib/flylow_ui/                    shared UI palette and WPF theme, importable by every tool
 lib/flylow_rename/                shared rename engine (rules, tokens, sheet numbers)
@@ -55,6 +57,7 @@ lib/flylow_areas/                 Area Boundaries: boundary geometry, rules, Rev
 lib/flylow_colorscheme/           ColorSchemeCopy: Replace/Merge plan, scheme reading and writing, window
 lib/flylow_tablayouts/            Tab Layouts: layout data, per-user store, view tabs and tab groups, windows
 lib/flylow_manual/                Standards Manual: Word/PDF readers, numbering, pictures, index, search, windows
+lib/flylow_printset/              Print Set: naming, folder scan, schedule order, print run, PDFsharp (bin/), windows
 docs/                             one page per tool
   handoffs/                       dated coding-session handoffs (YYYY.MM.DD Handoff - <Topic>.md)
   ui-standards.md                 house look: colours, magenta icons, tagline
