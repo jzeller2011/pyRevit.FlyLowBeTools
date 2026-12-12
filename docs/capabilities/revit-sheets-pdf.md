@@ -12,6 +12,7 @@ What Print Set relies on. Revit 2025 unless noted.
 | With `Combine` off, files are named by the options' naming rule (`GetNamingRule` / `SetNamingRule`). | Verified | Same page; [Setup PDF Naming Rules](https://help.autodesk.com/cloudhelp/2025/ENU/Revit-DocumentPresent/files/GUID-DE8C98E7-FF9F-4C00-9719-F57FC45D92E3.htm) (Official) | 2026-12-11 |
 | Exporting one sheet per call with `Combine` on and `FileName` set writes exactly `<folder>\<FileName>.pdf`. | Inferred | From the two rows above. Whether Revit adds ".pdf" itself is Untested; Print Set checks both. | 2026-12-11 |
 | Revit's PDF export writes view reference heads (callouts, sections, elevations) as /Link annotations with a GoTo action to a named destination `ViewDestination<id>`, where id is the target sheet's element id; every exported sheet page gets one such destination with /Fit (whole sheet). | Verified | Tested in Revit 2025: Jim's sample exports, 2026-12-12 (A101 = ViewDestination359502) | 2026-12-12 |
+| A consultant's Revit export uses the same link format, with sheet ids from the consultant's model, so its `ViewDestination<id>` names don't match sheets in ours. | Inferred | Jim's own samples (2026-12-12); element ids are per model. No consultant sample checked. Print Set v0.6 re-points them to `Sheet <number>` when splitting. | 2026-12-12 |
 | A link is written only when its target sheet is in the same export: single-sheet exports have the sheet's own destination but no links. | Verified | Tested in Revit 2025: Jim's samples, 2026-12-12 | 2026-12-12 |
 | Saved PDF setups are `ExportPDFSettings` elements; `FindByName(doc, name)` and `GetOptions()` give their options. | Verified | Confirmed in Revit 2025 by Jim's test of Print Set v0.1.1, 2026-12-12. | 2026-12-11 |
 
@@ -43,5 +44,3 @@ What Print Set relies on. Revit 2025 unless noted.
 2. What `GetCellText` returns for header and group rows of a Sheet List schedule.
 3. Whether PDFsharp 6.2.4 (net8.0) and Microsoft.Extensions.Logging.Abstractions 8.0.3 load beside Revit 2025's own assemblies.
 4. Extensible Storage writes on a workshared or cloud model when someone else has Project Information borrowed.
-
-- **Consultant Revit exports use the same link format, with their own sheet ids** (`ViewDestination<id>` from the consultant's model). *Inferred* from Jim's own Revit samples (2026-12-12) and from element ids being per model; no consultant sample checked. Print Set v0.6 re-points them to `Sheet <number>` when splitting.
