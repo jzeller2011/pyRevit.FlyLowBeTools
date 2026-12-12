@@ -8,9 +8,10 @@ Click: the print window. Shift-click, Settings... in the window, or no
 master sets yet: the settings window first.
 
 The window only collects choices. Printing and rebuilding happen after
-it closes (job.run), in the button's own Revit API context, with a
-pyRevit progress bar that can be cancelled between sheets. The result
-goes to the pyRevit output window.
+it closes (job.run), in the button's own Revit API context, with the
+live run window (run_window.py) up: timings per step and sheet, Stop
+between steps, comparison with earlier runs on this computer. The full
+report goes to the pyRevit output window.
 """
 import os
 import traceback
@@ -19,7 +20,7 @@ from pyrevit import forms, script  # noqa: E402
 
 from flylow_printset import (CONFIG_SECTION, TOOL_NAME, changes,  # noqa: E402
                              consultant, job, naming, pdf_ops, plan,
-                             revit_data, scan, storage)
+                             revit_data, scan, storage, timing)
 
 LOG = script.get_logger()
 
@@ -128,8 +129,7 @@ def run(uiapp, shift_click=False):
             if sw.spec is None:
                 chosen = win.targets()
                 continue
-            report = _run_split(ctx, sw.spec)
-            _show_report(report, sw.spec)
+            _run_split(uiapp, ctx, sw.spec)
             return
         if win.action not in ("print", "rebuild"):
             return
@@ -138,44 +138,95 @@ def run(uiapp, shift_click=False):
             script.save_config()
         except Exception:
             pass
-        report = _run_job(doc, ctx, win.spec)
-        _show_report(report, win.spec)
+        _run_job(uiapp, doc, ctx, win.spec)
         return
 
 
-def _run_job(doc, ctx, spec):
+HISTORY_FILE = u"print_set_runs.json"
+
+
+def _history():
+    base = os.environ.get("APPDATA") or os.path.expanduser(u"~")
+    return timing.History(os.path.join(base, u"pyRevit", u"FlyLowBeTools",
+                                       HISTORY_FILE))
+
+
+def _title(spec):
+    if getattr(spec, "pdf", None):
+        return u"Splitting {0}".format(os.path.basename(spec.pdf))
+    sets = u", ".join(spec.sets)
+    if spec.numbers:
+        return u"Printing {0} sheet{1} into {2}".format(
+            len(spec.numbers), u"" if len(spec.numbers) == 1 else u"s", sets)
+    return u"Rebuilding " + sets
+
+
+def _monitored(uiapp, ctx, spec, work):
+    """Run work(progress, timer) with the live run window up, save the
+    timing to this computer's history, show the report, then leave the
+    window up (modal) until it's closed."""
+    from flylow_printset.run_window import RunWindow
+    history = _history()
+    project = ctx.project.get(u"project") or u""
+    win = RunWindow(uiapp, _title(spec), project, history.load())
+    win.Show()
+    win.pump()
+    timer = timing.RunTimer(listener=win.on_event)
+    try:
+        report = work(win.progress, timer)
+    except Exception:
+        win.running = False
+        win.Close()
+        raise
+    if report.blocked:
+        win.running = False
+        win.Close()
+        _show_report(report, spec)
+        return report
+    record = timer.finish({"project": project,
+                           "model": ctx.doc.Title,
+                           "computer": os.environ.get("COMPUTERNAME", u""),
+                           "stopped": bool(report.stopped)})
+    saved = None
+    if not report.stopped:              # stopped runs would skew averages
+        try:
+            saved = len(history.add(record))
+        except Exception:
+            LOG.debug(traceback.format_exc())
+    masters = [sr.master for sr in report.sets if not sr.error]
+    _show_report(report, spec)
+    win.finished(report, record, masters, saved)
+    win.Hide()
+    win.ShowDialog()
+    return report
+
+
+def _run_job(uiapp, doc, ctx, spec):
     def export(sheet, folder, stem, setup):
         options = revit_data.pdf_options(doc, setup)
         return revit_data.export_sheet(doc, sheet.id, folder, stem, options)
 
-    title = u"{0}: printing and rebuilding...".format(TOOL_NAME)
-    with forms.ProgressBar(title=title, cancellable=True) as bar:
-        def progress(done, total, text):
-            bar.title = u"{0}: {1}".format(TOOL_NAME, text)
-            bar.update_progress(done, total)
-            return not bar.cancelled
-        def export_many(sheets, folder, stem, setup):
-            options = revit_data.pdf_options(doc, setup)
-            return revit_data.export_sheets(doc, [s.id for s in sheets],
-                                            folder, stem, options)
+    def export_many(sheets, folder, stem, setup):
+        options = revit_data.pdf_options(doc, setup)
+        return revit_data.export_sheets(doc, [s.id for s in sheets],
+                                        folder, stem, options)
 
-        def referenced(numbers):
-            return revit_data.referenced_sheets(
-                doc, [ctx.sheets[n].id for n in numbers if n in ctx.sheets])
+    def referenced(numbers):
+        return revit_data.referenced_sheets(
+            doc, [ctx.sheets[n].id for n in numbers if n in ctx.sheets])
 
+    def work(progress, timer):
         linker = job.Linker(export_many, referenced)
         return job.run(spec, ctx.settings, ctx.sheets, export, pdf_ops.merge,
-                       progress, linker=linker)
+                       progress, linker=linker, timer=timer)
+    return _monitored(uiapp, ctx, spec, work)
 
 
-def _run_split(ctx, spec):
-    title = u"{0}: splitting and rebuilding...".format(TOOL_NAME)
-    with forms.ProgressBar(title=title) as bar:
-        def progress(done, total, text):
-            bar.title = u"{0}: {1}".format(TOOL_NAME, text)
-            bar.update_progress(done, total)
+def _run_split(uiapp, ctx, spec):
+    def work(progress, timer):
         return consultant.run(spec, ctx.settings, ctx.sheets, pdf_ops.split,
-                              pdf_ops.merge, progress=progress)
+                              pdf_ops.merge, progress=progress, timer=timer)
+    return _monitored(uiapp, ctx, spec, work)
 
 
 def _link(path):
@@ -244,17 +295,14 @@ def _show_report(report, spec):
                          u"folder.")
     for w in report.warnings:
         out.print_md(u"- " + w)
-    masters = [sr.master for sr in report.sets
-               if not sr.error and os.path.isfile(sr.master)]
-    if masters and not report.stopped:
-        lines = [u"{0}: {1}.".format(sr.name, sr.diff.counts())
-                 for sr in report.sets if sr.diff is not None]
-        pick = forms.alert(u"Done. Open the master{0}?".format(
-            u"s" if len(masters) > 1 else u""), title=TOOL_NAME,
-            sub_msg=u"\n".join(lines), options=[u"Open", u"Close"])
-        if pick == u"Open":
-            for m in masters:
-                try:
-                    os.startfile(m)
-                except Exception:
-                    LOG.debug(traceback.format_exc())
+    timer = getattr(report, "timer", None)
+    if timer is not None and timer.ended:
+        text = u"**Took {0}**".format(timing.fmt(timer.elapsed()))
+        if timer.sheets_done:
+            text += u", {0} a sheet on average".format(
+                timing.fmt(timer.per_sheet()))
+        slow = sorted(timer.sheet_times, key=lambda x: -x[1])[:3]
+        if slow:
+            text += u"; slowest: " + u", ".join(
+                u"{0} ({1})".format(n, timing.fmt(t)) for n, t in slow)
+        out.print_md(text + u".")

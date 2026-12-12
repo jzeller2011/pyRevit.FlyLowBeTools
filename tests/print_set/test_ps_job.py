@@ -171,3 +171,21 @@ def test_export_failure_and_missing_schedule(setup):
     assert [n for n, _ in rep.failed] == [u"A2.01", u"G0.01"]
     assert u"lists no sheets" in rep.sets[0].error
     assert rep.issue_pdfs == []
+
+
+def test_run_is_timed_step_by_step(setup):
+    from flylow_printset import timing
+    root, settings, export, exported = setup
+    seen = []
+    timer = timing.RunTimer(listener=lambda t, k, n, d, s: seen.append((k, n)))
+    rep = job.run(_spec(), settings, SHEETS, export, pdf_ops.merge,
+                  user=u"jim", now=NOW, timer=timer)
+    assert rep.timer is timer
+    assert timer.sheets_total == 3 and timer.names[0] == u"A2.01"
+    assert timer.steps[timing.EXPORT][1] == 2      # placeholder skipped
+    for name in (timing.SCAN, timing.MERGE, timing.REPLACE, timing.CHANGES,
+                 timing.LOG, timing.ISSUE_PDF):
+        assert name in timer.steps, name
+    assert ("end", timing.MERGE) in seen
+    rec = timer.finish()
+    assert rec["kind"] == u"print" and rec["sheets"] == 2

@@ -21,7 +21,7 @@ import datetime
 import os
 import shutil
 
-from flylow_printset import disciplines, issuelog, job, naming, scan
+from flylow_printset import disciplines, issuelog, job, naming, scan, timing
 
 
 class Row(object):
@@ -120,8 +120,9 @@ def target_folder(s, spec, settings):
 
 
 def run(spec, settings, sheets, split, merge, now=None, user=None,
-        progress=None):
+        progress=None, timer=None):
     report = job.Report()
+    report.timer = timer = timer or timing.RunTimer()
     now = now or datetime.datetime.now()
     user = user or job._user()
     targets = [job._find(settings, n) for n in spec.sets]
@@ -155,6 +156,8 @@ def run(spec, settings, sheets, split, merge, now=None, user=None,
             stem = u"{0} ({1})".format(stem, seen[k])
         jobs_rows.append((r, stem))
 
+    timer.plan(len(jobs_rows), len(targets), u"consultant split",
+               names=[stem for _, stem in jobs_rows])
     written_once = None
     homes = set()
     for s in targets:
@@ -170,11 +173,16 @@ def run(spec, settings, sheets, split, merge, now=None, user=None,
                   for r, stem in jobs_rows]
         try:
             if written_once is None:
-                split(spec.pdf, wanted)
+                with timer.step(timing.SPLIT_PDF, u"{0} page(s) into {1}"
+                                .format(len(wanted), s["name"]), sheet=True,
+                                count=len(wanted)):
+                    split(spec.pdf, wanted)
                 written_once = wanted
             else:                       # same pages again: copy
-                for (_, src), (_, dst) in zip(written_once, wanted):
-                    shutil.copy2(src, dst)
+                with timer.step(timing.COPY, u"{0} page(s) to {1}".format(
+                        len(wanted), s["name"])):
+                    for (_, src), (_, dst) in zip(written_once, wanted):
+                        shutil.copy2(src, dst)
         except Exception as exc:
             report.warnings.append(u"Splitting into {0} failed: {1}".format(
                 folder, exc))
@@ -220,5 +228,5 @@ def run(spec, settings, sheets, split, merge, now=None, user=None,
         if progress is not None:
             progress(i + 1, len(targets), u"Rebuilding {0}".format(s["name"]))
         report.sets.append(job._rebuild(s, spec, settings, sheets, merge,
-                                        now, user))
+                                        now, user, timer))
     return report

@@ -97,3 +97,32 @@ def matches(row, text):
     """Search box filter: every word in number, name or status."""
     hay = u" ".join((row.Number, row.Name, row.Status, row.Last)).lower()
     return all(w in hay for w in (text or u"").lower().split())
+
+
+def set_print(rows, on):
+    """Tick (on=True) or untick rows; placeholders never tick. Returns
+    how many rows changed."""
+    changed = 0
+    for r in rows:
+        value = bool(on) and not r.placeholder
+        if r.Print != value:
+            r.Print = value
+            changed += 1
+    return changed
+
+
+def click_targets(shown, row, selected, anchor=None, shift=False):
+    """Which rows a click on `row`'s tick box sets, and to what.
+
+    shift + an anchor (the last tick box clicked) in view: every row
+        from the anchor to this one, set to the anchor's state.
+    `row` is one of several selected rows: all selected rows, set to
+        the opposite of the clicked box's current state.
+    Otherwise None: an ordinary click on one box.
+    Returns (rows, on) or None."""
+    if shift and anchor is not None and anchor in shown and row in shown:
+        a, b = sorted((shown.index(anchor), shown.index(row)))
+        return shown[a:b + 1], anchor.Print
+    if row in selected and len(selected) > 1:
+        return list(selected), not row.Print
+    return None

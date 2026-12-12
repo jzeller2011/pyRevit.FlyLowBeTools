@@ -18,7 +18,7 @@ import shutil
 import tempfile
 
 from flylow_printset import (changes, config, disciplines, files,
-                             issuelog, naming, plan, scan)
+                             issuelog, naming, plan, scan, timing)
 
 
 class Spec(object):
@@ -63,6 +63,7 @@ class Report(object):
         self.stopped = False
         self.blocked = []             # reasons nothing was done
         self.link_targets = []        # extra sheets exported to keep links
+        self.timer = None             # timing.RunTimer of the run
 
 
 def _norm(path):
@@ -113,8 +114,9 @@ class Linker(object):
 
 
 def run(spec, settings, sheets, export, merge, progress=None, user=None,
-        now=None, linker=None):
+        now=None, linker=None, timer=None):
     report = Report()
+    report.timer = timer = timer or timing.RunTimer()
     report.blocked = preflight(spec, settings)
     if report.blocked:
         return report
@@ -123,6 +125,9 @@ def run(spec, settings, sheets, export, merge, progress=None, user=None,
     targets = [_find(settings, n) for n in spec.sets]
 
     total = len(spec.numbers) + len(targets)
+    timer.plan(len(spec.numbers), len(targets),
+               u"print" if spec.numbers else u"rebuild",
+               names=list(spec.numbers))
     step = [0]
 
     def tick(text):
@@ -139,7 +144,7 @@ def run(spec, settings, sheets, export, merge, progress=None, user=None,
             break
         tick(u"Rebuilding {0}".format(s["name"]))
         report.sets.append(_rebuild(s, spec, settings, sheets, merge, now,
-                                    user))
+                                    user, timer))
     return report
 
 
@@ -195,14 +200,20 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
             stem = naming.file_name(settings["sheet_file"],
                                     _values(spec, sheet, lead["name"]),
                                     spec.date) or naming.clean(number)
+            T = report.timer
             try:
                 if earlier and number in earlier:
                     # same sheets, same PDF setup: copy, don't re-export
                     path = os.path.join(folder, stem + u".pdf")
-                    shutil.copy2(earlier[number], path)
+                    with T.step(timing.COPY, u"{0} to {1}".format(
+                            number, lead["name"])):
+                        shutil.copy2(earlier[number], path)
+                elif number in linked:
+                    path = linked[number]
                 else:
-                    path = linked.get(number) or \
-                        export(sheet, folder, stem, lead.get("pdf_setup"))
+                    with T.step(timing.EXPORT, number, sheet=(gi == 0)):
+                        path = export(sheet, folder, stem,
+                                      lead.get("pdf_setup"))
             except Exception as exc:
                 report.failed.append((number, u"{0}".format(exc)))
                 continue
@@ -221,7 +232,8 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
                 table = _groups(settings)
                 entries = [(p, _bookmark(sheets, n), _group(table, n),
                             _dest(sheets, n)) for n, p in printed]
-                res = merge(entries, files.temp_beside(out), True)
+                with report.timer.step(timing.ISSUE_PDF, issue_pdf):
+                    res = merge(entries, files.temp_beside(out), True)
                 if res.pages:
                     try:
                         files.replace(files.temp_beside(out), out)
@@ -242,7 +254,8 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
             "sets": [s["name"] for s in group], "issue_pdf": issue_pdf,
             "sheets": revs})
         try:
-            issuelog.save(home, log)
+            with report.timer.step(timing.LOG, home):
+                issuelog.save(home, log)
         except Exception as exc:        # .NET errors arrive as SystemError
             report.warnings.append(u"The issuance log couldn't be saved: "
                                    u"{0}".format(exc))
@@ -273,8 +286,10 @@ def _linked_export(spec, settings, sheets, order, group, folder, linker,
             wanted += spec.orders.get(s["name"]) or []
     else:
         try:
-            wanted = sorted(linker.referenced(ticked) or (),
-                            key=naming.natural_key)
+            with report.timer.step(timing.TARGETS, u"{0} sheet(s)".format(
+                    len(ticked))):
+                wanted = sorted(linker.referenced(ticked) or (),
+                                key=naming.natural_key)
         except Exception as exc:
             report.warnings.append(u"Couldn't work out which sheets the "
                                    u"printed sheets point to ({0}); links "
@@ -289,9 +304,13 @@ def _linked_export(spec, settings, sheets, order, group, folder, linker,
     tmp = tempfile.mkdtemp(prefix=u"printset_")
     try:
         try:
-            combined = linker.export_many(
-                [sheets[n] for n in ticked + extras], tmp, LINK_STEM,
-                lead.get("pdf_setup"))
+            with report.timer.step(
+                    timing.COMBINED, u"{0} printed + {1} for links".format(
+                        len(ticked), len(extras)),
+                    sheet=True, count=len(ticked)):
+                combined = linker.export_many(
+                    [sheets[n] for n in ticked + extras], tmp, LINK_STEM,
+                    lead.get("pdf_setup"))
         except Exception as exc:
             report.warnings.append(u"The combined export for links failed "
                                    u"({0}); sheets were printed one by one, "
@@ -318,7 +337,9 @@ def _linked_export(spec, settings, sheets, order, group, folder, linker,
                     u"printed one by one, without links.".format(
                         count, len(ticked) + len(extras)))
                 return {}
-            split(combined, jobs)
+            with report.timer.step(timing.SPLIT, u"{0} page(s)".format(
+                    len(jobs))):
+                split(combined, jobs)
         except Exception as exc:
             report.warnings.append(u"Splitting the combined export failed "
                                    u"({0}); sheets were printed one by one, "
@@ -342,7 +363,8 @@ def _print_order(spec):
 
 # ----- rebuilding a master -------------------------------------------------------
 
-def _rebuild(s, spec, settings, sheets, merge, now, user=u""):
+def _rebuild(s, spec, settings, sheets, merge, now, user=u"", timer=None):
+    T = timer or timing.RunTimer()
     rep = SetReport(s["name"], s["master"])
     order = spec.orders.get(s["name"])
     if not order:
@@ -352,7 +374,8 @@ def _rebuild(s, spec, settings, sheets, merge, now, user=u""):
         return rep
     matcher = naming.SheetMatcher(list(sheets), settings["sheet_file"],
                                   settings.get("exclude"))
-    found = scan.scan_set(s, matcher)
+    with T.step(timing.SCAN, s["name"]):
+        found = scan.scan_set(s, matcher)
     if found.missing_folder:
         rep.error = u"The sheet folder {0} can't be found.".format(s["folder"])
         return rep
@@ -368,24 +391,28 @@ def _rebuild(s, spec, settings, sheets, merge, now, user=u""):
         os.makedirs(folder)
     tmp = files.temp_beside(master)
     table = _groups(settings)
-    res = merge([(p.path, p.bookmark, _group(table, p.number),
-                  _dest(sheets, p.number))
-                 for p in rep.plan.pages], tmp, s.get("bookmarks", True))
+    with T.step(timing.MERGE, u"{0} ({1} sheets)".format(
+            s["name"], len(rep.plan.pages))):
+        res = merge([(p.path, p.bookmark, _group(table, p.number),
+                      _dest(sheets, p.number))
+                     for p in rep.plan.pages], tmp, s.get("bookmarks", True))
     rep.links = res.links
     rep.failed = res.failed
     if not res.pages:
         rep.error = u"None of the sheet PDFs could be read."
         return rep
     try:
-        rep.backup = files.backup(master, settings.get("history_keep", 10),
-                                  now)
-        files.replace(tmp, master)
+        with T.step(timing.REPLACE, s["name"]):
+            rep.backup = files.backup(master,
+                                      settings.get("history_keep", 10), now)
+            files.replace(tmp, master)
     except Exception as exc:            # .NET errors arrive as SystemError
         rep.error = u"The master couldn't be replaced: {0}".format(exc)
         return rep
     rep.pages = res.pages
-    _record_changes(rep, master, sheets, spec, now, user,
-                    set(p for p, _ in res.failed))
+    with T.step(timing.CHANGES, s["name"]):
+        _record_changes(rep, master, sheets, spec, now, user,
+                        set(p for p, _ in res.failed))
     return rep
 
 

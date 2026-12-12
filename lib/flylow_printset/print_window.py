@@ -18,9 +18,10 @@ for _name in ("PresentationCore", "PresentationFramework", "WindowsBase",
     clr.AddReference(_name)     # WPF isn't loaded until a window opens
 
 from System import Action  # noqa: E402
-from System.Windows.Controls import CheckBox, ComboBoxItem  # noqa: E402
+from System.Windows.Controls import CheckBox, ComboBoxItem, DataGrid  # noqa: E402
 from System.Windows.Input import Key, Keyboard, ModifierKeys  # noqa: E402
 from System.Windows.Interop import WindowInteropHelper  # noqa: E402
+from System.Windows.Media import Visual, VisualTreeHelper  # noqa: E402
 from System.Windows.Threading import DispatcherPriority  # noqa: E402
 
 from pyrevit import forms  # noqa: E402
@@ -54,6 +55,7 @@ class PrintWindow(forms.WPFWindow):
         self.rows = []
         self._scans = {}
         self._set_boxes = []
+        self._anchor = None         # last tick box clicked (Shift+click)
         self.HintText.Text = hints.PRINT_HINT
         self.HelpMark.ToolTip = hints.PRINT_KEYS
         self.DateBox.Text = datetime.date.today().strftime("%Y-%m-%d")
@@ -81,6 +83,7 @@ class PrintWindow(forms.WPFWindow):
         self.DescriptionBox.TextChanged += self.on_issuance_changed
         self.DateBox.TextChanged += self.on_issuance_changed
         self.SheetGrid.PreviewKeyDown += self.on_grid_key
+        self.SheetGrid.PreviewMouseLeftButtonDown += self.on_grid_press
         self.SheetGrid.PreviewMouseLeftButtonUp += self.on_grid_click
         self.PreviewKeyDown += self.on_window_key
         self.SettingsButton.Click += self.on_settings
@@ -206,6 +209,36 @@ class PrintWindow(forms.WPFWindow):
                 self._count()
                 args.Handled = True
 
+    def on_grid_press(self, sender, args):
+        """A click on a tick box: with several rows selected it sets all
+        of them; with Shift it sets the rows from the last box clicked.
+        Handled here so the click doesn't reset the selection."""
+        box = _ancestor(args.OriginalSource, CheckBox)
+        row = getattr(box, "DataContext", None) if box is not None else None
+        if not isinstance(row, R.Row):
+            return
+        if (Keyboard.Modifiers & ModifierKeys.Control) == \
+                ModifierKeys.Control:
+            self._anchor = row          # Ctrl+click: just this box
+            return
+        shown = list(self.SheetGrid.ItemsSource or [])
+        shift = (Keyboard.Modifiers & ModifierKeys.Shift) == \
+            ModifierKeys.Shift
+        hit = R.click_targets(shown, row, list(self.SheetGrid.SelectedItems),
+                              self._anchor, shift)
+        if hit is None:
+            self._anchor = row          # ordinary click: the box toggles
+            return
+        targets, on = hit
+        R.set_print(targets, on)
+        self._anchor = row
+        self.SheetGrid.Items.Refresh()
+        self._count()
+        self.HintText.Text = u"{0} {1} sheet{2}.".format(
+            u"Ticked" if on else u"Unticked", len(targets),
+            u"" if len(targets) == 1 else u"s")
+        args.Handled = True
+
     def on_grid_click(self, sender, args):
         # the checkbox updates its row after this event; count afterwards
         self.Dispatcher.BeginInvoke(DispatcherPriority.Background,
@@ -271,6 +304,21 @@ def _parse_date(text):
                                           "%Y-%m-%d").date()
     except ValueError:
         return None
+
+
+def _ancestor(element, kind):
+    """element or its nearest parent of type `kind`, stopping at the
+    grid."""
+    while element is not None and not isinstance(element, DataGrid):
+        if isinstance(element, kind):
+            return element
+        try:
+            element = VisualTreeHelper.GetParent(element) \
+                if isinstance(element, Visual) else \
+                getattr(element, "Parent", None)
+        except Exception:
+            return None
+    return None
 
 
 def _thickness(l, t, r, b):

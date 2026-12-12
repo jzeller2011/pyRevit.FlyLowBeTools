@@ -48,14 +48,14 @@
         <DataGrid x:Name="SheetGrid" Grid.Row="2" Style="{DynamicResource EditorGrid}"
                   AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                   SelectionMode="Extended" HeadersVisibility="Column"
-                  ToolTip="Tick the sheets to print. Space ticks or unticks the selected rows.">
+                  ToolTip="Tick the sheets to print. Select several rows (Shift or Ctrl+click), then click any of their tick boxes or press Space to tick or untick them all. Shift+click a tick box to set every row from the last box clicked.">
             <DataGrid.Columns>
                 <DataGridTemplateColumn Header="Print" Width="44" SortMemberPath="Print">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <CheckBox IsChecked="{Binding Print, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                       HorizontalAlignment="Center"
-                                      ToolTip="Print this sheet."/>
+                                      ToolTip="Print this sheet. With several rows selected, a click sets them all."/>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>

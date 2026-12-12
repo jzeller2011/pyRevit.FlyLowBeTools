@@ -33,7 +33,8 @@ def test_no_hex_colours():
 
 
 def test_main_window_has_tagline_and_hint_dialog_has_none():
-    for name in ("print_window.xaml", "split_window.xaml"):
+    for name in ("print_window.xaml", "split_window.xaml",
+                 "run_window.xaml"):
         xaml = _read(os.path.join(LIB, name))
         assert u'Text="Fly Low, Be Cool"' in xaml
         assert u"{DynamicResource Tagline}" in xaml
@@ -43,11 +44,15 @@ def test_main_window_has_tagline_and_hint_dialog_has_none():
     assert u"Fly Low" not in _read(os.path.join(LIB, "settings_window.xaml"))
     for key in (u"Space", u"Ctrl+F", u"Ctrl+Enter", u"Esc"):
         assert key in hints.PRINT_HINT and key in hints.PRINT_KEYS
+    assert u"Shift" in hints.PRINT_HINT and u"Shift+click" in hints.PRINT_KEYS
+    assert u"Esc" in hints.RUN_HINT
+    for key in (u"Ctrl+C", u"Ctrl+O", u"Esc"):
+        assert key in hints.RUN_DONE_HINT and key in hints.RUN_KEYS
 
 
 def test_every_input_has_a_tooltip():
     for name in ("print_window.xaml", "settings_window.xaml",
-                 "split_window.xaml"):
+                 "split_window.xaml", "run_window.xaml"):
         xaml = _read(os.path.join(LIB, name))
         assert u'WindowStartupLocation="CenterOwner"' in xaml
         for tag in re.findall(
@@ -59,3 +64,12 @@ def test_every_input_has_a_tooltip():
 def test_button_has_icons():
     for name in ("icon.png", "icon.dark.png", "bundle.yaml", "script.py"):
         assert os.path.isfile(os.path.join(BUTTON, name))
+
+
+def test_run_window_uses_palette_brushes_only():
+    src = _read(os.path.join(LIB, "run_window.py"))
+    from flylow_ui import palette
+    names = set(palette.PALETTES["dark"])
+    fills = re.findall(r'"(State\w+|Accent|BannerWarn|InvalidBorder)"', src)
+    assert fills and set(fills) <= names
+    assert u"Tagline" not in src           # magenta stays in the XAML tagline

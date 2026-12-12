@@ -1,11 +1,37 @@
-# Print Set (v0.4)
+# Print Set (v0.5)
 
 **FlyLowBeTools → Sheets → Print Set.** Prints sheets for an issuance, one PDF per sheet, into that issuance's own folder. It then rebuilds one or more **master sets**, such as "Contract Documents" or "Client Presentation". Each master always holds the newest PDF of every sheet in its Sheet List schedule, in the schedule's order, with a bookmark per sheet.
 
 - **Click:** opens the print window. Tick the master sets to update, tick the sheets, then Print.
 - **Shift-click**, or **Settings...** in the window: opens the master sets and name patterns. The first run opens Settings first.
 
-**Status:** v0.1.1 tested in Revit 2025 by Jim (2026-12-12), and all of the test steps below passed. The v0.2 additions are tested in CPython only.
+**Status:** v0.1 to v0.4 tested in Revit 2025 by Jim (2026-12-12). The v0.5 run window and multi-select ticking are tested in CPython only (timing and click logic).
+
+## v0.5 (2026-12-12): run window and ticking many rows
+
+Prints were starting to take a long time, so every run is now timed and shown live.
+
+- **Run window.** Opens when a print, rebuild or consultant split starts, and stays up when it ends. It shows:
+  - a progress bar and one small square per sheet (waiting, running, done, slow, failed, not printed);
+  - sheet *X of Y* and how many are left, elapsed time, the average time a sheet takes, and about how long the remaining sheets will take;
+  - the last similar run ("Last print of this project: 4 min 10 s for 12 sheets") so you know what to expect;
+  - a **log** of every step as it finishes: clock time, time since the start, step, sheet or set, how long it took. Sheets that take more than twice the average (and over 3 s) are marked *slow*; failed steps are marked too;
+  - a **comparison** with earlier runs: each step's time in this run, the last similar run and the average of the last five, with the change against the average. "Similar" means the same kind of run (print, rebuild, consultant split) on the same project, or any project if this one has none yet.
+- **Steps timed:** export sheet, copy sheet (other masters with the same PDF setup), find link targets, combined export, split combined export, issuance PDF, issuance log, scan folders, join master PDF, back up and replace master, change summary, split consultant PDF.
+- **Stop** (or Esc) stops after the step that's running now. Closing the window mid-run does the same.
+- **When done:** Copy log (Ctrl+C), Save log..., Open master(s) (Ctrl+O; this replaces the old "Open the master?" prompt), Close. The pyRevit output window report now ends with the total time, the average a sheet and the three slowest sheets.
+- **History** is kept per computer in `%APPDATA%\pyRevit\FlyLowBeTools\print_set_runs.json` (last 50 runs; stopped runs aren't saved, so they don't skew the averages).
+- **Limit:** Revit can't redraw the window during one long call, such as a combined export of many sheets. The window catches up as soon as that call ends; the step line says so while it runs.
+- **Ticking many rows.** Select rows with Shift+click or Ctrl+click, then click the tick box of any selected row: every selected row is ticked (or unticked, if the clicked one was ticked). Shift+click a tick box to set every row from the last box clicked to that box's state. Space still ticks the selected rows. Placeholders never tick.
+- **Reading the timings (where time usually goes):** *Combined export* is Revit printing every ticked sheet plus the sheets they link to; *Find link targets* tells you how many extra sheets were added. If that's the big number, try the Links setting *set* (all sheets in the master, one export) or *off* (one export per sheet, no links) and compare runs. *Join master PDF* grows with the size of the master. *Back up and replace* is slow on a busy network share.
+- **Untested in Revit:** the run window and the multi-select click. Timing and comparison logic are tested in CPython.
+- **To test:**
+  1. Select 5 rows with Shift+click, click one of their tick boxes: all 5 tick. Click again: all 5 untick. Ctrl+click a box: only that one changes.
+  2. Tick a box, then Shift+click a box 4 rows down: the 5 rows tick.
+  3. Print 10+ sheets: the run window fills its squares, the log grows, and the figures update between steps.
+  4. Press Stop mid-run: it stops after the current step and the report says so.
+  5. When done: the comparison is empty the first time. Print again: the Last and Average columns fill in. Copy log and paste it into an email.
+  6. Open master opens the rebuilt master(s).
 
 ## v0.4 (2026-12-12): Assembled Packages and consultant splits
 
@@ -140,7 +166,8 @@ Sets that share a sheet folder share one issuance folder and one export (with th
   - *Printed*: a PDF exists but this tool didn't print it, such as a consultant's;
   - *Placeholder*.
 - **Issuance:** description and date (they fill `{description}` and `{date}`), plus whether to make the issuance PDF. The folder each set will get is shown below. If the folder already exists, the sheets are added to it.
-- **Keys:** Space ticks the selected rows, Ctrl+F filters, Ctrl+Enter prints, Esc closes. The ? at the bottom left lists them.
+- **Keys:** Shift/Ctrl-select rows then click a tick box (or press Space) to tick them all, Shift+click a tick box ticks a range, Ctrl+F filters, Ctrl+Enter prints, Esc closes. The ? at the bottom left lists them.
+- **While it runs** the run window shows progress and timings (see v0.5).
 - **Results** go to the pyRevit output window, with links to the issuance folder, the issuance PDF and each master. They include sheets that weren't printed, scheduled sheets that were never printed, and printed sheets that aren't in the schedule.
 
 ## PDF library
@@ -169,8 +196,10 @@ pyRevit runs this in IronPython, so joining PDFs needs a .NET library. The tool 
 | `lib/flylow_printset/revit_data.py` | Sheets, revisions, sheet sets, schedules, PDF setups, export (Revit, untested) |
 | `lib/flylow_printset/storage.py` | Settings in the model (Revit, untested) |
 | `lib/flylow_printset/app.py`, `print_window.*`, `settings_window.*` | Entry point and windows (Revit, untested) |
+| `lib/flylow_printset/timing.py` | Step and sheet timing, run history, comparison (tested) |
+| `lib/flylow_printset/run_window.*` | The live run window (Revit, untested) |
 | `dev/make_print_set_icon.py` | Icon generator |
-| `tests/print_set/` | 48 tests |
+| `tests/print_set/` | 69 tests |
 
 ## Testing in Revit 2025
 
