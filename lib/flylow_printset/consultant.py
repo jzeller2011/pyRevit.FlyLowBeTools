@@ -19,9 +19,42 @@ disciplines). With a plain layout they go to <set folder>\\<issuance>.
 """
 import datetime
 import os
+import re
 import shutil
 
 from flylow_printset import disciplines, issuelog, job, naming, scan, timing
+
+
+_HEAD = re.compile(r"^\s*([A-Za-z]{1,3}[-.]?\d[\w.\-]*)")
+
+
+def page_number(row):
+    """The sheet number a page stands for: the model sheet it matched,
+    else the label's leading sheet-number-like word ("S300 - ...")."""
+    if row.number:
+        return row.number
+    m = _HEAD.match(row.Label or u"")
+    return m.group(1) if m else None
+
+
+def retarget(rows):
+    """{page index: sheet-number destination} for every page with a
+    sheet number, skipped pages included (links may point at them)."""
+    from flylow_printset.pdf_ops import sheet_dest
+    out = {}
+    for r in rows:
+        n = page_number(r)
+        if n:
+            out[r.index] = sheet_dest(n)
+    return out
+
+
+def pdf_ops_stats():
+    try:
+        from flylow_printset.pdf_ops import SplitStats
+        return SplitStats()
+    except Exception:
+        return None
 
 
 class Row(object):
@@ -176,7 +209,10 @@ def run(spec, settings, sheets, split, merge, now=None, user=None,
                 with timer.step(timing.SPLIT_PDF, u"{0} page(s) into {1}"
                                 .format(len(wanted), s["name"]), sheet=True,
                                 count=len(wanted)):
-                    split(spec.pdf, wanted)
+                    stats = pdf_ops_stats()
+                    split(spec.pdf, wanted, retarget(spec.rows), stats)
+                    if stats is not None and stats.links:
+                        report.relinked = (stats.relinked, stats.links)
                 written_once = wanted
             else:                       # same pages again: copy
                 with timer.step(timing.COPY, u"{0} page(s) to {1}".format(

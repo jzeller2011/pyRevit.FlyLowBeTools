@@ -273,6 +273,11 @@ def _show_report(report, spec):
         out.print_md(u"To keep their links, these sheets were exported "
                      u"alongside (not saved): " +
                      u", ".join(report.link_targets))
+    if getattr(report, "relinked", None):
+        done, total = report.relinked
+        out.print_md(u"Consultant links: {0} of {1} re-pointed to sheet "
+                     u"numbers, so they work in the master when that sheet "
+                     u"is in it.".format(done, total))
     for number, msg in report.failed:
         out.print_md(u"- **{0}** wasn't printed: {1}".format(number, msg))
     for sr in report.sets:

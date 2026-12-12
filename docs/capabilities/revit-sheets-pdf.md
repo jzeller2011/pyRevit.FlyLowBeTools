@@ -43,3 +43,5 @@ What Print Set relies on. Revit 2025 unless noted.
 2. What `GetCellText` returns for header and group rows of a Sheet List schedule.
 3. Whether PDFsharp 6.2.4 (net8.0) and Microsoft.Extensions.Logging.Abstractions 8.0.3 load beside Revit 2025's own assemblies.
 4. Extensible Storage writes on a workshared or cloud model when someone else has Project Information borrowed.
+
+- **Consultant Revit exports use the same link format, with their own sheet ids** (`ViewDestination<id>` from the consultant's model). *Inferred* from Jim's own Revit samples (2026-12-12) and from element ids being per model; no consultant sample checked. Print Set v0.6 re-points them to `Sheet <number>` when splitting.

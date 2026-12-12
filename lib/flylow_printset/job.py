@@ -63,6 +63,7 @@ class Report(object):
         self.stopped = False
         self.blocked = []             # reasons nothing was done
         self.link_targets = []        # extra sheets exported to keep links
+        self.relinked = None          # consultant split: (re-pointed, links)
         self.timer = None             # timing.RunTimer of the run
 
 
@@ -476,8 +477,13 @@ def _group(table, number):
 
 
 def _dest(sheets, number):
-    """Named destination Revit's links use for a sheet."""
-    return getattr(sheets.get(number), "dest", None)
+    """Named destinations for a sheet's page: the one Revit's links use
+    ("ViewDestination<id>") and a sheet-number one ("Sheet S300") that
+    re-pointed consultant links use."""
+    from flylow_printset import pdf_ops
+    names = [getattr(sheets.get(number), "dest", None),
+             pdf_ops.sheet_dest(number)]
+    return [n for n in names if n]
 
 
 def _bookmark(sheets, number):

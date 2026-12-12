@@ -1,4 +1,4 @@
-# Print Set (v0.5)
+# Print Set (v0.6)
 
 **FlyLowBeTools → Sheets → Print Set.** Prints sheets for an issuance, one PDF per sheet, into that issuance's own folder. It then rebuilds one or more **master sets**, such as "Contract Documents" or "Client Presentation". Each master always holds the newest PDF of every sheet in its Sheet List schedule, in the schedule's order, with a bookmark per sheet.
 
@@ -6,6 +6,16 @@
 - **Shift-click**, or **Settings...** in the window: opens the master sets and name patterns. The first run opens Settings first.
 
 **Status:** v0.1 to v0.4 tested in Revit 2025 by Jim (2026-12-12). The v0.5 run window and multi-select ticking are tested in CPython only (timing and click logic).
+
+## v0.6 (2026-12-12): consultant sheet links
+
+- **The problem:** a consultant's Revit export names each link target after the sheet's ID in *their* model ("ViewDestination<id>"). The master only had targets named after sheets in our model, so consultant callouts were broken.
+- **The fix:** when **Split consultant PDF...** splits their set, it reads where each of their link targets lands (which page, so which sheet number, from the page label) and re-points every link to a sheet-number target, e.g. `Sheet S300`. Links written as plain page jumps are re-pointed the same way.
+- **The master** now gives every sheet two targets: Revit's `ViewDestination<id>` (our own links) and `Sheet <number>` (consultant links).
+- **What works:** links between consultant sheets, when both sheets are in the master (as placeholder sheets in the schedule). A link to a consultant sheet that isn't in our schedule stays broken. Links between our sheets and theirs never existed (separate models).
+- **Report:** the output window says how many consultant links were re-pointed.
+- **Assumption (no sample shared):** consultants export from Revit, so their PDFs use the same link format as ours (Inferred from Jim's own samples). Tested in CPython with a Revit-style consultant PDF; the PDFsharp path (reading their named destinations) is untested in Revit.
+- **Re-split** consultant sets added before v0.6 to get their links: existing split files still point at the consultant's IDs.
 
 ## v0.5.1 (2026-12-12)
 
@@ -195,7 +205,7 @@ pyRevit runs this in IronPython, so joining PDFs needs a .NET library. The tool 
 | `lib/flylow_printset/job.py` | One print and rebuild run, with export and merge passed in (tested) |
 | `lib/flylow_printset/pdf_ops.py` | Merge, nested bookmarks, page labels: PDFsharp in Revit, pypdf in tests (pypdf path tested) |
 | `lib/flylow_printset/disciplines.py` | Sheet number to discipline name (tested) |
-| `lib/flylow_printset/consultant.py`, `split_window.*` | Split a consultant's PDF by page labels into package discipline folders (logic tested) |
+| `lib/flylow_printset/consultant.py`, `split_window.*` | Split a consultant's PDF by page labels into package discipline folders, re-pointing its links to sheet numbers (logic tested) |
 | `lib/flylow_printset/changes.py` | Added, removed, revised and moved between rebuilds; Changes.txt (tested) |
 | `lib/flylow_printset/revit_data.py` | Sheets, revisions, sheet sets, schedules, PDF setups, export (Revit, untested) |
 | `lib/flylow_printset/storage.py` | Settings in the model (Revit, untested) |
@@ -203,7 +213,7 @@ pyRevit runs this in IronPython, so joining PDFs needs a .NET library. The tool 
 | `lib/flylow_printset/timing.py` | Step and sheet timing, run history, comparison (tested) |
 | `lib/flylow_printset/run_window.*` | The live run window (Revit, untested) |
 | `dev/make_print_set_icon.py` | Icon generator |
-| `tests/print_set/` | 69 tests |
+| `tests/print_set/` | 72 tests |
 
 ## Testing in Revit 2025
 

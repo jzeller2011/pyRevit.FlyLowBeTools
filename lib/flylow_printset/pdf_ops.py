@@ -28,12 +28,54 @@ label: the page "number" a viewer shows (Bluebeam's and Acrobat's page
 box, thumbnails) becomes the bookmark text. A sheet with more than one
 page labels the rest "A2.01 - Plan (2)", "(3)"...
 
+Consultant sheets (v0.6): a consultant's Revit export names its
+destinations after sheet ids in *their* model, which mean nothing in
+ours. When a consultant PDF is split, split(retarget=) re-points each
+link to a sheet-number destination "Sheet S300" (sheet_dest()), worked
+out from the page its old destination lands on. The master gives every
+sheet that name too, beside Revit's "ViewDestination<id>".
+
 Writes to out_path only; files.replace() swaps it in afterwards.
 """
 import os
 
 BIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), u"bin")
 _loaded = []
+
+
+SHEET_DEST = u"Sheet {0}"
+
+
+def sheet_dest(number):
+    """The sheet-number destination every master page gets."""
+    return SHEET_DEST.format(number) if number else None
+
+
+def dest_names(dest):
+    """A dest entry as a list of names: None, one name, or several."""
+    if not dest:
+        return []
+    if isinstance(dest, (list, tuple)):
+        return [d for d in dest if d]
+    return [dest]
+
+
+def renames(named, retarget):
+    """Old destination name -> new name, from the source's named
+    destinations {name: page index} and retarget {page index: name}."""
+    out = {}
+    for name, page in (named or {}).items():
+        new = (retarget or {}).get(page)
+        if new and new != name:
+            out[name] = new
+    return out
+
+
+class SplitStats(object):
+
+    def __init__(self):
+        self.links = 0            # GoTo links on the pages written
+        self.relinked = 0         # re-pointed to sheet-number destinations
 
 
 class MergeResult(object):
@@ -131,8 +173,9 @@ def _merge_pdfsharp(entries, out_path, bookmarks, labels=True):
                     result.links += _keep_links(src.Pages[i], page, out)
                     if first is None:
                         first = page
-                if first is not None and dest:
-                    dests.append((dest, first))
+                if first is not None:
+                    for name in dest_names(dest):
+                        dests.append((name, first))
                 if first is not None and bookmarks and title:
                     if group is None:
                         parent = None
@@ -238,12 +281,130 @@ def _keep_links(src_page, page, out):
     return links.Elements.Count
 
 
-def _split_pdfsharp(path, wanted):
+def _resolve(item):
+    """A PDFsharp item, with an indirect reference followed."""
+    from PdfSharp.Pdf.Advanced import PdfReference
+    return item.Value if isinstance(item, PdfReference) else item
+
+
+def _objnum(item):
+    try:
+        return item.ObjectNumber
+    except Exception:
+        try:
+            return item.Reference.ObjectNumber
+        except Exception:
+            return None
+
+
+def _page_numbers_pdfsharp(src):
+    """Object number of each page -> page index."""
+    out = {}
+    for i in range(src.PageCount):
+        n = _objnum(src.Pages[i])
+        if n:
+            out[n] = i
+    return out
+
+
+def _target_page_pdfsharp(target, pages):
+    """Page index of a destination value: [page /Fit ...] or << /D [...] >>."""
+    from PdfSharp.Pdf import PdfArray, PdfDictionary
+    target = _resolve(target)
+    if isinstance(target, PdfDictionary) and not isinstance(target, PdfArray):
+        target = _resolve(target.Elements["/D"]) if \
+            target.Elements.ContainsKey("/D") else None
+    if isinstance(target, PdfArray) and target.Elements.Count:
+        return pages.get(_objnum(target.Elements[0]))
+    return None
+
+
+def _named_dests_pdfsharp(src):
+    """{destination name: page index} from the /Names /Dests tree and
+    the older catalog /Dests dictionary. GUESS: untested in Revit."""
+    from PdfSharp.Pdf import PdfArray, PdfDictionary
+    pages = _page_numbers_pdfsharp(src)
+    out = {}
+    catalog = src.Internals.Catalog
+
+    def walk(node, depth=0):
+        node = _resolve(node)
+        if not isinstance(node, PdfDictionary) or depth > 32:
+            return
+        pairs = node.Elements.GetArray("/Names")
+        if pairs is not None:
+            for k in range(0, pairs.Elements.Count - 1, 2):
+                name = _text(_resolve(pairs.Elements[k]))
+                page = _target_page_pdfsharp(pairs.Elements[k + 1], pages)
+                if name and page is not None:
+                    out[name] = page
+        kids = node.Elements.GetArray("/Kids")
+        if kids is not None:
+            for k in range(kids.Elements.Count):
+                walk(kids.Elements[k], depth + 1)
+
+    names = catalog.Elements.GetDictionary("/Names")
+    if names is not None:
+        walk(names.Elements.GetDictionary("/Dests"))
+    old = catalog.Elements.GetDictionary("/Dests")
+    if old is not None:
+        for key in old.Elements.Keys:
+            page = _target_page_pdfsharp(old.Elements[key], pages)
+            if page is not None:
+                out.setdefault(key.lstrip("/"), page)
+    return out
+
+
+def _text(item):
+    """Text of a PdfString or PdfName (without its slash)."""
+    from PdfSharp.Pdf import PdfName, PdfString
+    if isinstance(item, PdfString):
+        return item.Value
+    if isinstance(item, PdfName):
+        return item.Value.lstrip("/")
+    return None
+
+
+def _retarget_pdfsharp(page, rename, retarget, pages, stats):
+    """Re-point GoTo links on a written page: named destinations through
+    `rename`, explicit page destinations through `retarget`."""
+    from PdfSharp.Pdf import PdfArray, PdfString
+    annots = page.Elements.GetArray("/Annots")
+    if annots is None:
+        return
+    for i in range(annots.Elements.Count):
+        a = annots.Elements.GetDictionary(i)
+        if a is None or a.Elements.GetName("/Subtype") != "/Link":
+            continue
+        action = a.Elements.GetDictionary("/A")
+        if action is None or action.Elements.GetName("/S") != "/GoTo":
+            continue
+        stats.links += 1
+        d = _resolve(action.Elements["/D"])
+        new = None
+        if isinstance(d, PdfArray):
+            new = (retarget or {}).get(_target_page_pdfsharp(d, pages))
+        else:
+            new = rename.get(_text(d))
+        if new:
+            action.Elements.SetValue("/D", PdfString(new))
+            stats.relinked += 1
+
+
+def _split_pdfsharp(path, wanted, retarget=None, stats=None):
     _load_pdfsharp()
     from PdfSharp.Pdf import PdfDocument
     from PdfSharp.Pdf.IO import PdfReader, PdfDocumentOpenMode
     src = PdfReader.Open(path, PdfDocumentOpenMode.Import)
     written = []
+    stats = stats if stats is not None else SplitStats()
+    rename, pages = {}, {}
+    if retarget:
+        try:
+            pages = _page_numbers_pdfsharp(src)
+            rename = renames(_named_dests_pdfsharp(src), retarget)
+        except Exception:
+            rename, pages = {}, {}
     try:
         for index, out_path in wanted:
             if index >= src.PageCount:
@@ -252,6 +413,8 @@ def _split_pdfsharp(path, wanted):
             try:
                 page = doc.AddPage(src.Pages[index])
                 _keep_links(src.Pages[index], page, doc)
+                if retarget:
+                    _retarget_pdfsharp(page, rename, retarget, pages, stats)
                 doc.Save(out_path)
                 written.append(out_path)
             finally:
@@ -292,8 +455,9 @@ def _merge_pypdf(entries, out_path, bookmarks, labels=True):
             added = writer.add_page(page)
             result.links += sum(1 for a in (added.get("/Annots") or [])
                                 if a.get_object().get("/Subtype") == "/Link")
-        if pages and dest:
-            dests.append((dest, start))
+        if pages:
+            for name in dest_names(dest):
+                dests.append((name, start))
         if pages and bookmarks and title:
             if group is None:
                 parent = None
@@ -319,15 +483,48 @@ def _merge_pypdf(entries, out_path, bookmarks, labels=True):
     return result
 
 
-def _split_pypdf(path, wanted):
+def _split_pypdf(path, wanted, retarget=None, stats=None):
     from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import ArrayObject, NameObject, TextStringObject
     reader = PdfReader(path)
     written = []
+    stats = stats if stats is not None else SplitStats()
+    rename, pages = {}, {}
+    if retarget:
+        for i, p in enumerate(reader.pages):
+            if p.indirect_reference is not None:
+                pages[p.indirect_reference.idnum] = i
+        named = {}
+        for name, d in reader.named_destinations.items():
+            try:
+                named[name] = reader.get_destination_page_number(d)
+            except Exception:
+                pass
+        rename = renames(named, retarget)
     for index, out_path in wanted:
         if index >= len(reader.pages):
             continue
         writer = PdfWriter()
-        writer.add_page(reader.pages[index])
+        added = writer.add_page(reader.pages[index])
+        if retarget:
+            for a in added.get("/Annots") or []:
+                obj = a.get_object()
+                action = obj.get("/A")
+                if obj.get("/Subtype") != "/Link" or action is None:
+                    continue
+                action = action.get_object()
+                if action.get("/S") != "/GoTo":
+                    continue
+                stats.links += 1
+                d = action.get("/D")
+                if isinstance(d, ArrayObject):
+                    ref = d[0] if len(d) else None
+                    new = retarget.get(pages.get(getattr(ref, "idnum", None)))
+                else:
+                    new = rename.get(u"{0}".format(d).lstrip("/"))
+                if new:
+                    action[NameObject("/D")] = TextStringObject(new)
+                    stats.relinked += 1
         with open(out_path, "wb") as handle:
             writer.write(handle)
         written.append(out_path)
@@ -431,12 +628,15 @@ def page_labels(path):
     return list(reader.page_labels)
 
 
-def split(path, wanted):
+def split(path, wanted, retarget=None, stats=None):
     """Write single pages of `path` to files: wanted = [(page index,
-    out path)]. Returns (paths written, page count of `path`)."""
+    out path)]. Returns (paths written, page count of `path`).
+    retarget {page index: destination name}: re-point links that land
+    on those pages to that name (consultant sheets); `stats`, a
+    SplitStats, counts links and re-pointed links."""
     if _ironpython():
-        return _split_pdfsharp(path, wanted)
-    return _split_pypdf(path, wanted)
+        return _split_pdfsharp(path, wanted, retarget, stats)
+    return _split_pypdf(path, wanted, retarget, stats)
 
 
 def available():
