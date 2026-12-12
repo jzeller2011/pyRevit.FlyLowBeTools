@@ -20,6 +20,15 @@ from pyrevit import forms  # noqa: E402
 from flylow_printset import TOOL_NAME, config, disciplines, hints  # noqa: E402
 
 
+LINK_CHOICES = [
+    (u"referenced", u"Keep links: export with the sheets they point to "
+                    u"(recommended)"),
+    (u"set", u"Keep links: export with every sheet in the master "
+             u"(slower, catches everything)"),
+    (u"off", u"Don't keep links: export each sheet on its own (fastest)"),
+]
+
+
 class SettingsWindow(forms.WPFWindow):
 
     def __init__(self, uiapp, data, schedules, setups, where=u"",
@@ -54,6 +63,10 @@ class SettingsWindow(forms.WPFWindow):
         self.GroupBox.IsChecked = bool(self.data["group_bookmarks"])
         self.DisciplinesBox.Text = self.data["disciplines"] or \
             disciplines.DEFAULT
+        self.LinksBox.ItemsSource = [label for _, label in LINK_CHOICES]
+        modes = [m for m, _ in LINK_CHOICES]
+        self.LinksBox.SelectedIndex = modes.index(self.data["links"]) \
+            if self.data["links"] in modes else 0
         self.TokensText.Text = hints.TOKENS_HELP
         self.StatusText.Text = where
         self.SetList.SelectionChanged += self.on_pick
@@ -169,6 +182,8 @@ class SettingsWindow(forms.WPFWindow):
         self.data["exclude"] = (self.ExcludeBox.Text or u"").strip()
         self.data["history_keep"] = (self.KeepBox.Text or u"").strip()
         self.data["group_bookmarks"] = bool(self.GroupBox.IsChecked)
+        if self.LinksBox.SelectedIndex >= 0:
+            self.data["links"] = LINK_CHOICES[self.LinksBox.SelectedIndex][0]
         text = (self.DisciplinesBox.Text or u"").strip()
         self.data["disciplines"] = u"" if text == disciplines.DEFAULT \
             else text

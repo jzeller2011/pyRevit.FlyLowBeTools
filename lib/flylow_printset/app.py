@@ -144,8 +144,18 @@ def _run_job(doc, ctx, spec):
             bar.title = u"{0}: {1}".format(TOOL_NAME, text)
             bar.update_progress(done, total)
             return not bar.cancelled
+        def export_many(sheets, folder, stem, setup):
+            options = revit_data.pdf_options(doc, setup)
+            return revit_data.export_sheets(doc, [s.id for s in sheets],
+                                            folder, stem, options)
+
+        def referenced(numbers):
+            return revit_data.referenced_sheets(
+                doc, [ctx.sheets[n].id for n in numbers if n in ctx.sheets])
+
+        linker = job.Linker(export_many, referenced)
         return job.run(spec, ctx.settings, ctx.sheets, export, pdf_ops.merge,
-                       progress)
+                       progress, linker=linker)
 
 
 def _link(path):
@@ -175,6 +185,10 @@ def _show_report(report, spec):
         out.print_md(u"Placeholder sheets can't be printed from Revit (their "
                      u"PDFs come from consultants): " +
                      u", ".join(report.placeholders))
+    if report.link_targets:
+        out.print_md(u"To keep their links, these sheets were exported "
+                     u"alongside (not saved): " +
+                     u", ".join(report.link_targets))
     for number, msg in report.failed:
         out.print_md(u"- **{0}** wasn't printed: {1}".format(number, msg))
     for sr in report.sets:
@@ -191,7 +205,8 @@ def _show_report(report, spec):
                 out.print_code(u"\n".join(l.strip() for l in body))
             if sr.changes_file:
                 out.print_html(u"Saved to " + _link(sr.changes_file))
-        out.print_md(sr.plan.summary() + u".")
+        out.print_md(sr.plan.summary() + u"; {0} sheet-to-sheet link{1}."
+                     .format(sr.links, u"" if sr.links == 1 else u"s"))
         if sr.plan.never_printed:
             out.print_md(u"Never printed: " + u", ".join(
                 sr.plan.never_printed))

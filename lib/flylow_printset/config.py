@@ -11,6 +11,7 @@ One JSON document per project (stored in the model by storage.py):
      "history_keep": 10,
      "group_bookmarks": true,
      "disciplines": "A=Architectural; S=Structural; ...",
+     "links": "referenced",
      "sets": [{"name": "Contract Documents",
                "folder": "\\\\server\\2417\\Issued\\CDs",
                "master": "\\\\server\\2417\\Issued\\2417 CDs - Current.pdf",
@@ -40,8 +41,11 @@ DEFAULTS = {
     "history_keep": 10,
     "group_bookmarks": True,
     "disciplines": u"",           # "" = disciplines.DEFAULT
+    "links": u"referenced",       # referenced | set | off  (see job.py)
     "sets": [],
 }
+
+LINK_MODES = (u"referenced", u"set", u"off")
 
 SET_DEFAULTS = {
     "name": u"",
@@ -81,6 +85,8 @@ def normalise(data):
         s["bookmarks"] = bool(s["bookmarks"])
         out["sets"].append(s)
     out["group_bookmarks"] = bool(out["group_bookmarks"])
+    if out["links"] not in LINK_MODES:
+        out["links"] = DEFAULTS["links"]
     out["version"] = VERSION
     return out
 

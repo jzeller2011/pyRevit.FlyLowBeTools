@@ -1,4 +1,4 @@
-# Print Set (v0.2)
+# Print Set (v0.3)
 
 **FlyLowBeTools → Sheets → Print Set.** Prints sheets for an issuance, one PDF per sheet, into that issuance's own folder. It then rebuilds one or more **master sets**, such as "Contract Documents" or "Client Presentation". Each master always holds the newest PDF of every sheet in its Sheet List schedule, in the schedule's order, with a bookmark per sheet.
 
@@ -6,6 +6,23 @@
 - **Shift-click**, or **Settings...** in the window: opens the master sets and name patterns. The first run opens Settings first.
 
 **Status:** v0.1.1 tested in Revit 2025 by Jim (2026-12-12), and all of the test steps below passed. The v0.2 additions are tested in CPython only.
+
+## v0.3 (2026-12-12): sheet-to-sheet links work in the master
+
+**What Jim's samples showed:**
+- Revit's PDF export writes each callout, section and elevation head as a link to a *named destination*, `ViewDestination<sheet element id>`.
+- It gives every sheet page one such destination, pointing at the whole sheet (`/Fit`).
+- It only writes a link when the sheet it points to is **in the same export**. So sheets exported one at a time had no links at all.
+- The master also lacked the list of destinations.
+
+**The fix:**
+- **Printing:** the ticked sheets are exported in one combined export, together with the sheets they point to. The combined PDF is then split, and only the ticked sheets are saved, each keeping its links. The extra sheets are exported only so Revit writes the links. They're listed in the results but never saved.
+- **Finding the target sheets:** the reference heads in the views on each ticked sheet are read (sections, callouts, elevations, view references) (**GUESS**: best effort). Settings has a slower option, *export with every sheet in the master*, that catches everything, and an option to turn links off.
+- **Rebuilding:** the master gets a destination for every sheet in it (`ViewDestination` + the sheet's id), so the links resolve. Each imported page's links are kept. If PDFsharp's import drops them, they're rebuilt from the source page.
+- **Fallback:** if the combined export fails, or its page count doesn't match the sheets, the tool falls back to one export per sheet without links, and says so.
+- **Earlier prints:** sheets printed before v0.3 have no links. Reprint the whole set once (Tick: *Everything in the master's schedule*) to get links everywhere.
+- **Not done: zooming to the referenced view.** Revit's destinations point at the whole sheet, and a link doesn't say which view it means. Zooming would mean working out each head's view and that viewport's rectangle on the PDF page from the model. That's possible later, but it isn't in this build.
+- **Checked here** with the links and destinations from Jim's combined Revit export: split into single pages and re-joined, 16 of 16 links resolve (pypdf path). The PDFsharp path is untested in Revit.
 
 ## v0.2 (2026-12-12)
 
@@ -78,6 +95,7 @@ Settings are kept **in the model** (Extensible Storage on Project Information), 
 | Ignore PDFs named | (empty) | Wildcards, e.g. `*Combined*; *Rev ? Set*` |
 | Backups to keep | 10 | Per master, in `_history\` beside it. |
 | Nest bookmarks under disciplines | on | |
+| Sheet links | export with the sheets they point to | or: with every sheet in the master (slower), or off (one export per sheet, no links) |
 | Disciplines | US National CAD Standard | `A=Architectural; S=Structural; FP=Fire Protection; ...` |
 
 **Tokens:** `{number} {name} {rev} {revdate} {revdesc} {date} {description} {project} {projectname} {set}`. A date can take a format, such as `{date:%Y%m%d}`. Characters Windows doesn't allow become `-`, and dangling separators left by empty tokens are dropped.
@@ -129,7 +147,7 @@ pyRevit runs this in IronPython, so joining PDFs needs a .NET library. The tool 
 | `lib/flylow_printset/storage.py` | Settings in the model (Revit, untested) |
 | `lib/flylow_printset/app.py`, `print_window.*`, `settings_window.*` | Entry point and windows (Revit, untested) |
 | `dev/make_print_set_icon.py` | Icon generator |
-| `tests/print_set/` | 40 tests |
+| `tests/print_set/` | 44 tests |
 
 ## Testing in Revit 2025
 

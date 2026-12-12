@@ -31,6 +31,9 @@ class SheetInfo(object):
         self.revdesc = _param(
             sheet, BuiltInParameter.SHEET_CURRENT_REVISION_DESCRIPTION)
         self.revision_ids = set(_id_value(i) for i in _rev_ids(sheet))
+        # The named destination Revit's PDF links use for this sheet
+        # (seen in Jim's samples: "ViewDestination" + sheet element id).
+        self.dest = u"ViewDestination{0}".format(_id_value(sheet.Id))
 
     def tokens(self):
         return {u"number": self.number, u"name": self.name,
@@ -182,6 +185,90 @@ def export_sheet(doc, sheet_id, folder, stem, options):
     raise IOError(u"Revit reported {0} but no file named {1}.pdf "
                   u"appeared.".format(u"success" if ok else u"a failure",
                                       stem))
+
+
+def export_sheets(doc, sheet_ids, folder, stem, options):
+    """One combined PDF of several sheets, pages in the order given
+    (Verified: the view list is ordered). With every link target in the
+    same export, Revit writes the sheet-to-sheet links."""
+    options.Combine = True
+    options.FileName = stem
+    ids = List[ElementId]()
+    for i in sheet_ids:
+        ids.Add(i)
+    ok = doc.Export(folder, ids, options)
+    for name in (stem + u".pdf", stem):
+        path = os.path.join(folder, name)
+        if os.path.isfile(path):
+            return path
+    raise IOError(u"Revit reported {0} but no combined PDF appeared."
+                  .format(u"success" if ok else u"a failure"))
+
+
+VIEWER_CATS = ("OST_Viewers", "OST_Elev", "OST_ReferenceViewer",
+               "OST_ReferenceViewerSymbol", "OST_Callouts", "OST_Sections")
+
+
+def referenced_sheets(doc, sheet_ids):
+    """Sheet numbers that views placed on these sheets point to, read
+    from the reference heads visible in those views: sections, callouts
+    and elevations (their "Sheet Number" / referencing sheet parameter)
+    and view references (their target view's sheet). GUESS: best effort;
+    a target it misses just keeps its link out. The "whole set" link
+    mode in Settings doesn't depend on this."""
+    found = set()
+    sheet_param = getattr(BuiltInParameter, "VIEWER_SHEET_NUMBER", None)
+    target_param = getattr(BuiltInParameter, "REFERENCE_VIEWER_TARGET_VIEW",
+                           None)
+    for sid in sheet_ids:
+        sheet = doc.GetElement(sid)
+        if sheet is None:
+            continue
+        for vp_id in sheet.GetAllViewports():
+            vp = doc.GetElement(vp_id)
+            if vp is None:
+                continue
+            for name in VIEWER_CATS:
+                cat = getattr(BuiltInCategory, name, None)
+                if cat is None:
+                    continue
+                try:
+                    els = FilteredElementCollector(doc, vp.ViewId) \
+                        .OfCategory(cat).WhereElementIsNotElementType()
+                except Exception:
+                    continue
+                for el in els:
+                    _collect_targets(doc, el, sheet_param, target_param,
+                                     found)
+    return found
+
+
+def _collect_targets(doc, el, sheet_param, target_param, found):
+    views = []
+    try:                                    # elevation markers
+        for i in range(el.MaximumViewCount):
+            vid = el.GetViewId(i)
+            if vid is not None and _id_value(vid) > 0:
+                views.append(doc.GetElement(vid))
+    except Exception:
+        pass
+    if target_param is not None:            # view references
+        try:
+            p = el.get_Parameter(target_param)
+            if p is not None and p.AsElementId() is not None:
+                views.append(doc.GetElement(p.AsElementId()))
+        except Exception:
+            pass
+    for thing in [el] + [v for v in views if v is not None]:
+        if sheet_param is None:
+            break
+        try:
+            p = thing.get_Parameter(sheet_param)
+            text = (p.AsString() or u"").strip() if p else u""
+        except Exception:
+            text = u""
+        if text and text not in (u"-", u"---"):
+            found.add(text)
 
 
 def project_tokens(doc):

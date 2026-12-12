@@ -14,6 +14,8 @@ progress  progress(done, total, text) -> False to stop (optional)
 """
 import datetime
 import os
+import shutil
+import tempfile
 
 from flylow_printset import (changes, config, disciplines, files,
                              issuelog, naming, plan, scan)
@@ -43,6 +45,7 @@ class SetReport(object):
         self.backup = None
         self.error = u""
         self.unmatched = 0
+        self.links = 0            # sheet-to-sheet links in the master
         self.diff = None          # changes.Diff against the last rebuild
         self.changes_file = None  # "<master> - Changes.txt"
 
@@ -59,6 +62,7 @@ class Report(object):
         self.warnings = []
         self.stopped = False
         self.blocked = []             # reasons nothing was done
+        self.link_targets = []        # extra sheets exported to keep links
 
 
 def _norm(path):
@@ -92,8 +96,24 @@ def issuance_name(spec, settings, set_name=u""):
                             _values(spec, None, set_name), spec.date)
 
 
+class Linker(object):
+    """How to keep sheet-to-sheet links (all optional; Revit side).
+
+    export_many(sheets, folder, stem, pdf_setup) -> path of ONE combined
+        PDF of those sheets, pages in the order given
+    referenced(numbers) -> sheet numbers that views on those sheets
+        point to (section, callout, elevation heads, view references)
+    split(path, [(page index, out path)]) -> (written, page count)
+    """
+
+    def __init__(self, export_many=None, referenced=None, split=None):
+        self.export_many = export_many
+        self.referenced = referenced
+        self.split = split
+
+
 def run(spec, settings, sheets, export, merge, progress=None, user=None,
-        now=None):
+        now=None, linker=None):
     report = Report()
     report.blocked = preflight(spec, settings)
     if report.blocked:
@@ -113,7 +133,7 @@ def run(spec, settings, sheets, export, merge, progress=None, user=None,
 
     if spec.numbers:
         _print(spec, settings, sheets, export, merge, targets, report, tick,
-               user, now)
+               user, now, linker)
     for s in targets:
         if report.stopped:
             break
@@ -126,7 +146,7 @@ def run(spec, settings, sheets, export, merge, progress=None, user=None,
 # ----- printing -------------------------------------------------------------
 
 def _print(spec, settings, sheets, export, merge, targets, report, tick,
-           user, now):
+           user, now, linker=None):
     # Sets that share a folder share one issuance folder and one export.
     groups = []
     for s in targets:
@@ -153,6 +173,8 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
         report.issuance_folders.append(folder)
         printed = []
         revs = {}
+        linked = _linked_export(spec, settings, sheets, order, group, folder,
+                                linker, report)
         for number in order:
             if gi == 0 and not tick(u"Printing {0}".format(number)):
                 break
@@ -170,7 +192,8 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
                                     _values(spec, sheet, lead["name"]),
                                     spec.date) or naming.clean(number)
             try:
-                path = export(sheet, folder, stem, lead.get("pdf_setup"))
+                path = linked.get(number) or \
+                    export(sheet, folder, stem, lead.get("pdf_setup"))
             except Exception as exc:
                 report.failed.append((number, u"{0}".format(exc)))
                 continue
@@ -187,8 +210,8 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
                 issue_pdf = issue_name + u".pdf"
                 out = os.path.join(folder, issue_pdf)
                 table = _groups(settings)
-                entries = [(p, _bookmark(sheets, n), _group(table, n))
-                           for n, p in printed]
+                entries = [(p, _bookmark(sheets, n), _group(table, n),
+                            _dest(sheets, n)) for n, p in printed]
                 res = merge(entries, files.temp_beside(out), True)
                 if res.pages:
                     try:
@@ -214,6 +237,87 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
                                    u"{0}".format(exc))
         if report.stopped:
             break
+
+
+LINK_STEM = u"_printset_links"
+
+
+def _linked_export(spec, settings, sheets, order, group, folder, linker,
+                   report):
+    """Export the ticked sheets in ONE combined export together with the
+    sheets their views point to, so Revit writes the links; then split
+    out the ticked pages into their sheet files. {number: path}, or {}
+    (and the caller exports sheet by sheet) when links are off or this
+    fails for any reason."""
+    mode = settings.get("links", u"referenced")
+    if mode == u"off" or linker is None or linker.export_many is None:
+        return {}
+    lead = group[0]
+    ticked = [n for n in order if n in sheets and not sheets[n].placeholder]
+    if not ticked:
+        return {}
+    if mode == u"set":
+        wanted = []
+        for s in group:
+            wanted += spec.orders.get(s["name"]) or []
+    else:
+        try:
+            wanted = sorted(linker.referenced(ticked) or (),
+                            key=naming.natural_key)
+        except Exception as exc:
+            report.warnings.append(u"Couldn't work out which sheets the "
+                                   u"printed sheets point to ({0}); links "
+                                   u"may be missing.".format(exc))
+            wanted = []
+    chosen = set(ticked)
+    extras = []
+    for n in wanted:
+        if n not in chosen and n in sheets and not sheets[n].placeholder:
+            chosen.add(n)
+            extras.append(n)
+    tmp = tempfile.mkdtemp(prefix=u"printset_")
+    try:
+        try:
+            combined = linker.export_many(
+                [sheets[n] for n in ticked + extras], tmp, LINK_STEM,
+                lead.get("pdf_setup"))
+        except Exception as exc:
+            report.warnings.append(u"The combined export for links failed "
+                                   u"({0}); sheets were printed one by one, "
+                                   u"without links.".format(exc))
+            return {}
+        out = {}
+        jobs = []
+        for i, n in enumerate(ticked):
+            stem = naming.file_name(settings["sheet_file"],
+                                    _values(spec, sheets[n], lead["name"]),
+                                    spec.date) or naming.clean(n)
+            out[n] = os.path.join(folder, stem + u".pdf")
+            jobs.append((i, out[n]))
+        split = linker.split
+        if split is None:
+            from flylow_printset import pdf_ops
+            split = pdf_ops.split
+        try:
+            count = split(combined, [])[1]
+            if count != len(ticked) + len(extras):
+                report.warnings.append(
+                    u"The combined export had {0} pages for {1} sheets, so "
+                    u"pages couldn't be matched to sheets; sheets were "
+                    u"printed one by one, without links.".format(
+                        count, len(ticked) + len(extras)))
+                return {}
+            split(combined, jobs)
+        except Exception as exc:
+            report.warnings.append(u"Splitting the combined export failed "
+                                   u"({0}); sheets were printed one by one, "
+                                   u"without links.".format(exc))
+            return {}
+        report.link_targets = sorted(set(report.link_targets) | set(extras),
+                                     key=naming.natural_key)
+        return out
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def _print_order(spec):
@@ -253,8 +357,10 @@ def _rebuild(s, spec, settings, sheets, merge, now, user=u""):
         os.makedirs(folder)
     tmp = files.temp_beside(master)
     table = _groups(settings)
-    res = merge([(p.path, p.bookmark, _group(table, p.number))
+    res = merge([(p.path, p.bookmark, _group(table, p.number),
+                  _dest(sheets, p.number))
                  for p in rep.plan.pages], tmp, s.get("bookmarks", True))
+    rep.links = res.links
     rep.failed = res.failed
     if not res.pages:
         rep.error = u"None of the sheet PDFs could be read."
@@ -324,6 +430,11 @@ def _groups(settings):
 
 def _group(table, number):
     return None if table is None else disciplines.discipline(number, table)
+
+
+def _dest(sheets, number):
+    """Named destination Revit's links use for a sheet."""
+    return getattr(sheets.get(number), "dest", None)
 
 
 def _bookmark(sheets, number):

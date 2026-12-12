@@ -9,6 +9,18 @@ In CPython (tests, dev scripts) it uses pypdf.
 
     merge([(path, bookmark), ...], out_path)           -> MergeResult
     merge([(path, bookmark, group), ...], out_path)    nested bookmarks
+    merge([(path, bookmark, group, dest), ...], ...)   + named destination
+    split(combined_path, [(page_index, out_path), ...]) one page per file
+
+Sheet-to-sheet links (callout and section heads): Revit's PDF export
+writes them as /Link annotations with a GoTo action to a *named*
+destination "ViewDestination<sheet element id>", and gives every sheet
+page one such destination (/Fit, whole sheet). Revit only writes a
+link when its target sheet is in the same export (seen in Jim's
+samples, 2026-12-12), so job.py exports ticked sheets together with the
+sheets they point to, then split() keeps the ticked pages. merge()
+keeps each page's links and writes a fresh destination for every
+sheet in the master (`dest`), so the links resolve there.
 
 Each sheet gets a bookmark (under its group's bookmark when a group is
 given; consecutive sheets with the same group share one) and a page
@@ -29,6 +41,8 @@ class MergeResult(object):
     def __init__(self):
         self.pages = 0
         self.failed = []          # (path, message) for files that couldn't be read
+        self.links = 0            # sheet-to-sheet links kept
+        self.dests = 0            # named destinations written
 
 
 class PdfLibraryError(Exception):
@@ -36,13 +50,16 @@ class PdfLibraryError(Exception):
 
 
 def layout(entries):
-    """Normalise entries to (path, title, group) and work out, per entry,
-    whether it opens a new group. Pure: shared by both backends."""
+    """Normalise entries to (path, title, group, new_group, dest).
+    new_group: this entry opens a new group bookmark. Pure: shared by
+    both backends."""
     out, last = [], object()
     for e in entries:
         path, title = e[0], e[1]
         group = e[2] if len(e) > 2 else None
-        out.append((path, title, group, group is not None and group != last))
+        dest = e[3] if len(e) > 3 else None
+        out.append((path, title, group, group is not None and group != last,
+                    dest))
         last = group
     return out
 
@@ -93,14 +110,15 @@ def _load_pdfsharp():
 def _merge_pdfsharp(entries, out_path, bookmarks, labels=True):
     _load_pdfsharp()
     from PdfSharp.Pdf import (PdfArray, PdfDictionary, PdfDocument,
-                              PdfInteger, PdfString, PdfStringEncoding)
+                              PdfInteger, PdfName, PdfString)
     from PdfSharp.Pdf.IO import PdfReader, PdfDocumentOpenMode
     result = MergeResult()
     out = PdfDocument()
     page_texts = []
+    dests = []                   # (name, PdfPage)
     try:
         parent = None
-        for path, title, group, new_group in layout(entries):
+        for path, title, group, new_group, dest in layout(entries):
             try:
                 src = PdfReader.Open(path, PdfDocumentOpenMode.Import)
             except Exception as exc:
@@ -110,8 +128,11 @@ def _merge_pdfsharp(entries, out_path, bookmarks, labels=True):
                 first = None
                 for i in range(src.PageCount):
                     page = out.AddPage(src.Pages[i])
+                    result.links += _keep_links(src.Pages[i], page, out)
                     if first is None:
                         first = page
+                if first is not None and dest:
+                    dests.append((dest, first))
                 if first is not None and bookmarks and title:
                     if group is None:
                         parent = None
@@ -129,18 +150,115 @@ def _merge_pdfsharp(entries, out_path, bookmarks, labels=True):
             nums = PdfArray(out)
             for i, text in enumerate(page_texts):
                 entry = PdfDictionary(out)
-                entry.Elements.SetValue(
-                    "/P", PdfString(text, PdfStringEncoding.Unicode))
+                entry.Elements.SetValue("/P", _pdf_text(text))
                 nums.Elements.Add(PdfInteger(i))
                 nums.Elements.Add(entry)
             tree = PdfDictionary(out)
             tree.Elements.SetValue("/Nums", nums)
             out.Internals.Catalog.Elements.SetValue("/PageLabels", tree)
+        if dests:
+            # /Names << /Dests << /Names [(name) [page /Fit] ...] >> >>,
+            # names sorted as a name tree requires.
+            pairs = PdfArray(out)
+            for name, page in sorted(dests, key=lambda d: d[0]):
+                target = PdfArray(out)
+                target.Elements.Add(page)          # written as "n 0 R"
+                target.Elements.Add(PdfName("/Fit"))
+                pairs.Elements.Add(PdfString(name))
+                pairs.Elements.Add(target)
+            tree = PdfDictionary(out)
+            tree.Elements.SetValue("/Names", pairs)
+            names = PdfDictionary(out)
+            names.Elements.SetValue("/Dests", tree)
+            out.Internals.Catalog.Elements.SetValue("/Names", names)
+            result.dests = len(dests)
         if result.pages:
             out.Save(out_path)
     finally:
         out.Dispose()
     return result
+
+
+def _pdf_text(text):
+    """PDF text string: plain for ASCII, UTF-16 otherwise."""
+    from PdfSharp.Pdf import PdfString, PdfStringEncoding
+    try:
+        text.encode("ascii")
+        return PdfString(text)
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return PdfString(text, PdfStringEncoding.Unicode)
+
+
+def _keep_links(src_page, page, out):
+    """Make sure an imported page keeps its GoTo links to named
+    destinations. If PDFsharp's import already copied them, leave them;
+    otherwise rebuild each from the source page. Returns the number of
+    such links on the page. GUESS: whether PDFsharp keeps /Annots on
+    import is untested, so both cases are handled."""
+    from PdfSharp.Pdf import (PdfArray, PdfDictionary, PdfInteger, PdfReal,
+                              PdfString)
+    have = page.Elements.GetArray("/Annots")
+    if have is not None and have.Elements.Count:
+        return have.Elements.Count
+    src = src_page.Elements.GetArray("/Annots")
+    if src is None:
+        return 0
+    links = PdfArray(out)
+    for i in range(src.Elements.Count):
+        a = src.Elements.GetDictionary(i)
+        if a is None or a.Elements.GetName("/Subtype") != "/Link":
+            continue
+        action = a.Elements.GetDictionary("/A")
+        rect = a.Elements.GetArray("/Rect")
+        if action is None or rect is None or \
+                action.Elements.GetName("/S") != "/GoTo":
+            continue
+        name = action.Elements.GetString("/D")
+        if not name:
+            continue
+        link = PdfDictionary(out)
+        out.Internals.AddObject(link)
+        link.Elements.SetName("/Type", "/Annot")
+        link.Elements.SetName("/Subtype", "/Link")
+        box = PdfArray(out)
+        for k in range(4):
+            box.Elements.Add(PdfReal(rect.Elements.GetReal(k)))
+        link.Elements.SetValue("/Rect", box)
+        border = PdfArray(out)
+        for _ in range(3):
+            border.Elements.Add(PdfInteger(0))
+        link.Elements.SetValue("/Border", border)
+        go = PdfDictionary(out)
+        go.Elements.SetName("/S", "/GoTo")
+        go.Elements.SetValue("/D", PdfString(name))
+        link.Elements.SetValue("/A", go)
+        links.Elements.Add(link)
+    if links.Elements.Count:
+        page.Elements.SetValue("/Annots", links)
+    return links.Elements.Count
+
+
+def _split_pdfsharp(path, wanted):
+    _load_pdfsharp()
+    from PdfSharp.Pdf import PdfDocument
+    from PdfSharp.Pdf.IO import PdfReader, PdfDocumentOpenMode
+    src = PdfReader.Open(path, PdfDocumentOpenMode.Import)
+    written = []
+    try:
+        for index, out_path in wanted:
+            if index >= src.PageCount:
+                continue
+            doc = PdfDocument()
+            try:
+                page = doc.AddPage(src.Pages[index])
+                _keep_links(src.Pages[index], page, doc)
+                doc.Save(out_path)
+                written.append(out_path)
+            finally:
+                doc.Dispose()
+        return written, src.PageCount
+    finally:
+        src.Dispose()
 
 
 def page_count_pdfsharp(path):
@@ -161,7 +279,8 @@ def _merge_pypdf(entries, out_path, bookmarks, labels=True):
     writer = PdfWriter()
     parent = None
     spans = []
-    for path, title, group, new_group in layout(entries):
+    dests = []
+    for path, title, group, new_group, dest in layout(entries):
         try:
             reader = PdfReader(path)
             pages = list(reader.pages)
@@ -170,7 +289,11 @@ def _merge_pypdf(entries, out_path, bookmarks, labels=True):
             continue
         start = len(writer.pages)
         for page in pages:
-            writer.add_page(page)
+            added = writer.add_page(page)
+            result.links += sum(1 for a in (added.get("/Annots") or [])
+                                if a.get_object().get("/Subtype") == "/Link")
+        if pages and dest:
+            dests.append((dest, start))
         if pages and bookmarks and title:
             if group is None:
                 parent = None
@@ -182,6 +305,9 @@ def _merge_pypdf(entries, out_path, bookmarks, labels=True):
                                         is_open=False)
         spans.append((start, title or u"", len(pages)))
         result.pages += len(pages)
+    for name, index in sorted(dests):
+        writer.add_named_destination(name, index)
+    result.dests = len(dests)
     if labels:
         for start, title, count in spans:
             for i, text in enumerate(page_labels(title, count)):
@@ -193,6 +319,21 @@ def _merge_pypdf(entries, out_path, bookmarks, labels=True):
     return result
 
 
+def _split_pypdf(path, wanted):
+    from pypdf import PdfReader, PdfWriter
+    reader = PdfReader(path)
+    written = []
+    for index, out_path in wanted:
+        if index >= len(reader.pages):
+            continue
+        writer = PdfWriter()
+        writer.add_page(reader.pages[index])
+        with open(out_path, "wb") as handle:
+            writer.write(handle)
+        written.append(out_path)
+    return written, len(reader.pages)
+
+
 # ----- public ------------------------------------------------------------------
 
 def merge(entries, out_path, bookmarks=True, labels=True):
@@ -200,6 +341,14 @@ def merge(entries, out_path, bookmarks=True, labels=True):
     if _ironpython():
         return _merge_pdfsharp(entries, out_path, bookmarks, labels)
     return _merge_pypdf(entries, out_path, bookmarks, labels)
+
+
+def split(path, wanted):
+    """Write single pages of `path` to files: wanted = [(page index,
+    out path)]. Returns (paths written, page count of `path`)."""
+    if _ironpython():
+        return _split_pdfsharp(path, wanted)
+    return _split_pypdf(path, wanted)
 
 
 def available():
