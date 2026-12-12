@@ -141,7 +141,7 @@ class RunTimer(object):
                 min(self.sheets_done, self.sheets_total),
                 self.sheets_total, left)
         else:
-            sheets = u"No sheets to print"
+            sheets = u"No sheets to export"
         return {"sheets": sheets, "elapsed": fmt(self.elapsed()),
                 "per_sheet": fmt(self.per_sheet()),
                 "remaining": fmt(self.remaining()) if left else fmt(0),
@@ -244,8 +244,9 @@ def expectation(record_kind, project, history):
     if not same:
         return u""
     r = same[-1]
+    label = {u"print": u"export"}.get(r.get("kind"), r.get("kind"))
     text = u"Last {0}{1}: {2}".format(
-        r.get("kind") or u"run", u" of this project" if project and
+        label or u"run", u" of this project" if project and
         r.get("project") == project else u"", fmt(r.get("total")))
     if r.get("sheets"):
         text += u" for {0} sheet{1} ({2} a sheet)".format(

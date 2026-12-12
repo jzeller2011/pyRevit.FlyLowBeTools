@@ -51,6 +51,7 @@ class SettingsWindow(forms.WPFWindow):
         self.Title = u"{0} - Settings".format(TOOL_NAME)
         self.data = copy.deepcopy(data)
         self.saved = False
+        self.open_revit_pdf = False   # close, then open Revit's Export PDF
         self._current = None
         self._loading = False
         self.ScheduleBox.ItemsSource = sorted(schedules)
@@ -77,6 +78,7 @@ class SettingsWindow(forms.WPFWindow):
         self.NameBox.LostFocus += self.on_name_typed
         self.SaveButton.Click += self.on_save
         self.CancelButton.Click += lambda s, a: self.Close()
+        self.RevitPdfButton.Click += self.on_revit_pdf
         if not self.data["sets"]:
             self.data["sets"].append(config.new_set())
         self._fill_list(0)
@@ -176,6 +178,14 @@ class SettingsWindow(forms.WPFWindow):
             self.MasterBox.Text = dlg.FileName
 
     # ----- save ----------------------------------------------------------------
+
+    def on_revit_pdf(self, sender, args):
+        """Save, close, and open Revit's Export PDF dialog, where PDF
+        setups are made and edited."""
+        self.open_revit_pdf = True
+        self.on_save(sender, args)
+        if not self.saved:
+            self.open_revit_pdf = False
 
     def on_save(self, sender, args):
         self._commit()

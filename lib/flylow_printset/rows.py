@@ -3,21 +3,21 @@
 Pure Python.
 
 Status of a sheet, judged against the master sets ticked at the top:
-    Not printed     no PDF of it in any ticked set's folder
+    Not exported    no PDF of it in any ticked set's folder
     Revised since   its current revision differs from the one logged
-                    when its newest PDF was printed
+                    when its newest PDF was exported
     Up to date      the logged revision matches
-    Printed         a PDF exists but wasn't printed by this tool (e.g. a
+    Other PDF       a PDF exists but wasn't exported by this tool (e.g. a
                     consultant's sheet), so its revision isn't known
-    Placeholder     a placeholder sheet: can't be printed from Revit;
+    Placeholder     a placeholder sheet: can't be exported from Revit;
                     its PDF comes from a consultant
 """
 from flylow_printset import naming
 
-NOT_PRINTED = u"Not printed"
+NOT_PRINTED = u"Not exported"
 REVISED = u"Revised since"
 UP_TO_DATE = u"Up to date"
-PRINTED = u"Printed"
+PRINTED = u"Other PDF"
 PLACEHOLDER = u"Placeholder"
 NEEDS_PRINT = (NOT_PRINTED, REVISED)
 

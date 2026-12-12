@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Print Set window hints (docs/ui-standards.md section 5). Pure Python."""
 
-PRINT_HINT = u"Shift/Ctrl-select rows, then click a box or Space to tick them all  ·  Ctrl+F filter  ·  Ctrl+Enter print  ·  Esc close"
+PRINT_HINT = u"Shift/Ctrl-select rows, then click a box or Space to tick them all  ·  Ctrl+F filter  ·  Ctrl+Enter export PDF  ·  Esc close"
 PRINT_KEYS = u"\n".join([
     u"Shift+click / Ctrl+click a row  select several rows",
     u"Click a tick box in a selected row  tick or untick every selected row",
@@ -9,7 +9,7 @@ PRINT_KEYS = u"\n".join([
     u"Space  tick or untick the selected rows",
     u"Ctrl+A  select every row shown",
     u"Ctrl+F  filter the sheet list",
-    u"Ctrl+Enter  print",
+    u"Ctrl+Enter  export PDF",
     u"Esc  clear the filter, or close",
 ])
 

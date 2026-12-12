@@ -76,8 +76,10 @@
                         <ComboBox x:Name="ScheduleBox" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,0,0,6"
                                   ToolTip="The schedule's rows decide which sheets are in the master and their order. It needs the Sheet Number field."/>
                         <TextBlock Grid.Row="4" Text="PDF setup:" VerticalAlignment="Center" Margin="0,0,8,6"/>
-                        <ComboBox x:Name="SetupBox" Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,0,0,6"
+                        <ComboBox x:Name="SetupBox" Grid.Row="4" Grid.Column="1" Margin="0,0,0,6"
                                   ToolTip="One of the model's saved PDF export setups (paper, colour, raster or vector). File names come from this tool, not the setup."/>
+                        <Button x:Name="RevitPdfButton" Grid.Row="4" Grid.Column="2" Content="Edit setups in Revit..." Margin="6,0,0,6"
+                                ToolTip="Save these settings, close Print Set and open Revit's Export PDF dialog, where PDF setups are made and edited. Run Print Set again afterwards to pick a new setup."/>
                         <CheckBox x:Name="BookmarksBox" Grid.Row="5" Grid.Column="1" Content="Bookmark each sheet in the master"
                                   ToolTip="One bookmark per sheet, e.g. A2.01 - Floor Plan Level 2."/>
                     </Grid>

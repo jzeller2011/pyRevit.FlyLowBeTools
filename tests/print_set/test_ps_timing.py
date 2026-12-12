@@ -177,7 +177,7 @@ def test_expectation_line():
     line = timing.expectation(u"print", u"2417", [
         {"kind": u"print", "project": u"2417", "total": 250.0, "sheets": 12,
          "per_sheet": 20.8, "when": u"2026-12-11 14:02"}])
-    assert line.startswith(u"Last print of this project: 4 min 10 s")
+    assert line.startswith(u"Last export of this project: 4 min 10 s")
     assert u"12 sheets" in line and u"2026-12-11 14:02" in line
 
 

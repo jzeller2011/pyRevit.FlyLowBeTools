@@ -158,7 +158,7 @@ def lines(diff):
         if o.get("issuance") != e.get("issuance"):
             how = u"{0} -> {1}".format(o.get("issuance"), e.get("issuance"))
         else:
-            how = u"re-printed in {0}".format(e.get("issuance"))
+            how = u"re-exported in {0}".format(e.get("issuance"))
         out.append(u"  Revised  {0}  ({1})".format(_label(e), how))
     for o, why in diff.removed:
         out.append(u"  Removed  {0}{1}".format(

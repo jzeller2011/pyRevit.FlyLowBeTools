@@ -7,7 +7,7 @@ the WPF dispatcher on every event, so it redraws and its Stop button
 works between steps. One long Revit call (a combined export of many
 sheets) blocks it until that call ends.
 
-    win = RunWindow(uiapp, u"Printing 12 sheets", project, history)
+    win = RunWindow(uiapp, u"Exporting 12 sheets", project, history)
     win.Show()
     timer = timing.RunTimer(listener=win.on_event)
     ... job.run(..., progress=win.progress, timer=timer)
@@ -46,8 +46,8 @@ _FILL = {PENDING: "StatePending", CURRENT: "StatePending", DONE: "Accent",
          SLOW: "BannerWarn", FAILED: "InvalidBorder",
          SKIPPED: "StateSkipped"}
 _STATE_TEXT = {PENDING: u"waiting", CURRENT: u"running", DONE: u"done",
-               SLOW: u"done, slow", FAILED: u"not printed (a problem)",
-               SKIPPED: u"not printed (placeholder, a problem, or stopped)"}
+               SLOW: u"done, slow", FAILED: u"not exported (a problem)",
+               SKIPPED: u"not exported (placeholder, a problem, or stopped)"}
 
 _BUSY = (timing.COMBINED, timing.EXPORT, timing.SPLIT_PDF, timing.MERGE)
 
@@ -362,7 +362,7 @@ def _end_text(report):
         bits.append(u"{0} sheet file{1} written".format(
             len(report.printed), u"" if len(report.printed) == 1 else u"s"))
     if report.failed:
-        bits.append(u"{0} couldn't be printed".format(len(report.failed)))
+        bits.append(u"{0} couldn't be exported".format(len(report.failed)))
     rebuilt = [sr for sr in report.sets if not sr.error]
     if report.sets:
         bits.append(u"{0} of {1} master{2} rebuilt".format(

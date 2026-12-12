@@ -19,8 +19,8 @@ import traceback
 from pyrevit import forms, script  # noqa: E402
 
 from flylow_printset import (CONFIG_SECTION, TOOL_NAME, changes,  # noqa: E402
-                             consultant, job, naming, pdf_ops, plan,
-                             revit_data, scan, storage, timing)
+                             consultant, job, naming, notice, pdf_ops, plan,
+                             revit_data, scan, selection, storage, timing)
 
 LOG = script.get_logger()
 
@@ -37,6 +37,8 @@ class Context(object):
         self.sheet_sets = revit_data.sheet_sets(doc)
         self.schedules = revit_data.sheet_schedules(doc)
         self.project = revit_data.project_tokens(doc)
+        self.in_session = revit_data.in_session_numbers(doc)
+        self.key = selection.doc_key(doc.PathName, doc.Title)
         self.orders = {}
         for s in settings["sets"]:
             vs = self.schedules.get(s["schedule"])
@@ -48,6 +50,22 @@ class Context(object):
                     grid, list(self.sheets))
             except Exception:
                 LOG.debug(traceback.format_exc())
+
+    def save_sheet_set(self, name, numbers):
+        ids = [self.sheets[n].id for n in numbers if n in self.sheets]
+        replaced = revit_data.save_sheet_set(self.doc, name, ids)
+        self.sheet_sets = revit_data.sheet_sets(self.doc)
+        return replaced
+
+    def ticks(self):
+        return selection.initial(selection.recall(self.key), self.in_session)
+
+    def keep_ticks(self, numbers):
+        """Remember the ticks for the next run in this Revit session and
+        copy them to Revit's in-session selection."""
+        selection.remember(self.key, numbers)
+        revit_data.set_in_session(
+            self.doc, [self.sheets[n].id for n in numbers if n in self.sheets])
 
     def set_by_name(self, name):
         for s in self.settings["sets"]:
@@ -65,9 +83,8 @@ class Context(object):
 
 
 def _alert(text, warn=False, title=None):
-    """Revit-style notice titled "Print Set - <short title>"."""
-    forms.alert(text, title=u"{0} - {1}".format(TOOL_NAME, title or (
-        u"Problem" if warn else u"Notice")), warn_icon=warn)
+    """Revit TaskDialog titled "Print Set - <short title>"."""
+    notice.tell(title or (u"Problem" if warn else u"Notice"), text, warn)
 
 
 def _where_text(where, reason=None):
@@ -92,7 +109,15 @@ def open_settings(uiapp, doc, settings, where):
     if where == "user":
         _alert(_where_text(where, reason), warn=True,
                title=u"Settings Saved for You Only")
+    if dlg.open_revit_pdf:
+        if revit_data.post_export_pdf(uiapp):
+            return POSTED
+        _alert(u"Revit's Export PDF dialog couldn't be opened from here.\n"
+               u"Open it from File > Export > PDF.", title=u"Export PDF")
     return dlg.data
+
+
+POSTED = "posted"      # Revit's Export PDF opens once this command ends
 
 
 def run(uiapp, shift_click=False):
@@ -110,7 +135,7 @@ def run(uiapp, shift_click=False):
     settings, where = storage.load(doc)
     if shift_click or not settings["sets"]:
         saved = open_settings(uiapp, doc, settings, where)
-        if saved is None:
+        if saved is None or saved is POSTED:
             return
         settings, where = storage.load(doc)
 
@@ -119,10 +144,14 @@ def run(uiapp, shift_click=False):
     from flylow_printset.print_window import PrintWindow
     while True:
         ctx = Context(doc, settings, where)
-        win = PrintWindow(uiapp, ctx, chosen)
+        win = PrintWindow(uiapp, ctx, chosen, ctx.ticks())
         win.ShowDialog()
+        ctx.keep_ticks(win.ticked())
         if win.action == "settings":
-            if open_settings(uiapp, doc, settings, where) is not None:
+            saved = open_settings(uiapp, doc, settings, where)
+            if saved is POSTED:
+                return
+            if saved is not None:
                 settings, where = storage.load(doc)
             chosen = win.targets()
             continue
@@ -160,7 +189,7 @@ def _title(spec):
         return u"Splitting {0}".format(os.path.basename(spec.pdf))
     sets = u", ".join(spec.sets)
     if spec.numbers:
-        return u"Printing {0} sheet{1} into {2}".format(
+        return u"Exporting {0} sheet{1} into {2}".format(
             len(spec.numbers), u"" if len(spec.numbers) == 1 else u"s", sets)
     return u"Rebuilding " + sets
 
@@ -251,10 +280,10 @@ def _show_report(report, spec):
     out = script.get_output()
     out.set_title(TOOL_NAME)
     if report.blocked:
-        _alert(u"\n".join(report.blocked), warn=True, title=u"Nothing Printed")
+        _alert(u"\n".join(report.blocked), warn=True, title=u"Nothing Exported")
         return
     kind = u"split consultant PDF" if getattr(spec, "pdf", None) else (
-        u"print" if spec.numbers else u"rebuild masters")
+        u"export" if spec.numbers else u"rebuild masters")
     out.print_md(u"## {0}: {1}".format(TOOL_NAME, kind))
     if report.stopped:
         out.print_md(u"**Stopped before the end.** What's listed below was "
@@ -265,12 +294,12 @@ def _show_report(report, spec):
         out.print_md(u"Split **{0}** sheet files from {1}.".format(
             len(report.printed), os.path.basename(spec.pdf)))
     elif spec.numbers:
-        out.print_md(u"Printed **{0}** of {1} ticked sheets.".format(
+        out.print_md(u"Exported **{0}** of {1} ticked sheets.".format(
             len(report.printed), len(spec.numbers)))
     for path in report.issue_pdfs:
         out.print_html(u"Issuance PDF: " + _link(path))
     if report.placeholders:
-        out.print_md(u"Placeholder sheets can't be printed from Revit (their "
+        out.print_md(u"Placeholder sheets can't be exported from Revit (their "
                      u"PDFs come from consultants): " +
                      u", ".join(report.placeholders))
     if report.link_targets:
@@ -283,7 +312,7 @@ def _show_report(report, spec):
                      u"numbers, so they work in the master when that sheet "
                      u"is in it.".format(done, total))
     for number, msg in report.failed:
-        out.print_md(u"- **{0}** wasn't printed: {1}".format(number, msg))
+        out.print_md(u"- **{0}** wasn't exported: {1}".format(number, msg))
     for sr in report.sets:
         out.print_md(u"### {0}".format(sr.name))
         if sr.error:
@@ -301,10 +330,10 @@ def _show_report(report, spec):
         out.print_md(sr.plan.summary() + u"; {0} sheet-to-sheet link{1}."
                      .format(sr.links, u"" if sr.links == 1 else u"s"))
         if sr.plan.never_printed:
-            out.print_md(u"Never printed: " + u", ".join(
+            out.print_md(u"Never exported: " + u", ".join(
                 sr.plan.never_printed))
         if sr.plan.unscheduled:
-            out.print_md(u"Printed but not in the schedule (left out): " +
+            out.print_md(u"Exported but not in the schedule (left out): " +
                          u", ".join(sr.plan.unscheduled))
         for path, msg in sr.failed:
             out.print_md(u"- Couldn't read {0}: {1}".format(path, msg))

@@ -1,11 +1,23 @@
-# Print Set (v0.6.1)
+# Print Set (v0.7)
 
 **FlyLowBeTools → Sheets → Print Set.** Prints sheets for an issuance, one PDF per sheet, into that issuance's own folder. It then rebuilds one or more **master sets**, such as "Contract Documents" or "Client Presentation". Each master always holds the newest PDF of every sheet in its Sheet List schedule, in the schedule's order, with a bookmark per sheet.
 
-- **Click:** opens the print window. Tick the master sets to update, tick the sheets, then Print.
+- **Click:** opens the print window. Tick the master sets to update, tick the sheets, then Export PDF.
 - **Shift-click**, or **Settings...** in the window: opens the master sets and name patterns. The first run opens Settings first.
 
 **Status:** v0.1 to v0.4 tested in Revit 2025 by Jim (2026-12-12). The v0.5 run window and multi-select ticking are tested in CPython only (timing and click logic).
+
+## v0.7 (2026-12-12): sheet selections, Export PDF, Revit dialogs
+
+Jim's asks after the UX pass:
+
+- **Ticks are kept between runs**, like Revit's in-session selection: close the window (Export PDF, Rebuild, Settings, Split or Close) and the next opening in the same Revit session ticks the same sheets. They're also copied to Revit's own in-session selection. The first opening in a session starts from Revit's in-session selection. The ticks live in the Revit process, so they're gone when Revit closes, as Revit's are.
+- **Tick > Revit's in-session selection** ticks what Revit's Print/Export dialogs had selected.
+- **Save as sheet set...** (beside Tick) saves the ticked sheets as a Revit sheet set, the same sets Revit's Print and Export PDF dialogs list. A name in use asks first ("Replace sheet set" / "Keep the old set"). One undo step.
+- **Settings > Edit setups in Revit...** (beside PDF setup) saves the settings, closes Print Set and opens Revit's **Export PDF** dialog, where PDF setups are made and edited. Run Print Set again afterwards.
+- **Revit TaskDialogs** for messages, titled "Print Set - ...".
+- **"Export PDF" wording:** the main button is **Export PDF**, the tick column is **Export**, statuses read *Not exported* and *Other PDF* (a PDF this tool didn't export, e.g. a consultant's).
+- **Untested in Revit:** writing the in-session selection (and whether Revit's Export PDF dialog shows it), saving sheet sets, posting Export PDF, the TaskDialogs. See docs/capabilities/revit-sheets-pdf.md.
 
 ## v0.6.1 (2026-12-12): UX checklist pass
 
@@ -180,15 +192,15 @@ Sets that share a sheet folder share one issuance folder and one export (with th
 - **Master sets** to update: tick one or more. The last choice is remembered for each user.
 - **Tick:**
   - every sheet on a revision;
-  - *Not printed or revised since* (in the master);
+  - *Not exported or revised since* (in the master);
   - everything in the master's schedule;
   - a saved Revit sheet set;
   - nothing.
 - **Sheet list:** Number, Name, Current rev, In master, Last issuance, Status. The status is one of:
-  - *Not printed*;
+  - *Not exported*;
   - *Revised since*: the current revision differs from the one logged when the newest PDF was printed;
   - *Up to date*;
-  - *Printed*: a PDF exists but this tool didn't print it, such as a consultant's;
+  - *Other PDF*: a PDF exists but this tool didn't export it, such as a consultant's;
   - *Placeholder*.
 - **Issuance:** description and date (they fill `{description}` and `{date}`), plus whether to make the issuance PDF. The folder each set will get is shown below. If the folder already exists, the sheets are added to it.
 - **Keys:** Shift/Ctrl-select rows then click a tick box (or press Space) to tick them all, Shift+click a tick box ticks a range, Ctrl+F filters, Ctrl+Enter prints, Esc closes. The ? at the bottom left lists them.
@@ -224,7 +236,7 @@ pyRevit runs this in IronPython, so joining PDFs needs a .NET library. The tool 
 | `lib/flylow_printset/timing.py` | Step and sheet timing, run history, comparison (tested) |
 | `lib/flylow_printset/run_window.*` | The live run window (Revit, untested) |
 | `dev/make_print_set_icon.py` | Icon generator |
-| `tests/print_set/` | 72 tests |
+| `tests/print_set/` | 78 tests |
 
 ## Testing in Revit 2025
 

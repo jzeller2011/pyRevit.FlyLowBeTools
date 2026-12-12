@@ -34,7 +34,7 @@ XAML = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 
 class PrintWindow(forms.WPFWindow):
 
-    def __init__(self, uiapp, ctx, chosen_sets=None):
+    def __init__(self, uiapp, ctx, chosen_sets=None, ticks=None):
         """ctx: app.Context (settings, sheets, revisions, sheet sets,
         orders, scan(set name) -> (ScanResult, log))."""
         forms.WPFWindow.__init__(self, XAML)
@@ -93,10 +93,23 @@ class PrintWindow(forms.WPFWindow):
         self.CancelButton.Click += lambda s, a: self.Close()
         self.SheetGrid.SelectionChanged += lambda s, a: self._count()
         placing.track(self, "print_window", (720, 460))
+        self.SaveSetButton.Click += self.on_save_set
         self._refresh_rows()
+        if ticks:
+            self._apply_ticks(ticks)
         self.DescriptionBox.Focus()
 
     # ----- data --------------------------------------------------------------
+
+    def ticked(self):
+        return [r.Number for r in self.rows if r.Print]
+
+    def _apply_ticks(self, numbers):
+        wanted = set(numbers or ())
+        for r in self.rows:
+            r.Print = r.Number in wanted and not r.placeholder
+        self.SheetGrid.Items.Refresh()
+        self._count()
 
     def targets(self):
         return [b.Content for b in self._set_boxes if b.IsChecked]
@@ -116,7 +129,7 @@ class PrintWindow(forms.WPFWindow):
             scans[t] = res
             if res.missing_folder:
                 notes.append(u"{0}: its sheet folder can't be found "
-                             u"(it'll be created when you print).".format(t))
+                             u"(it'll be created when you export).".format(t))
             if not self.ctx.orders.get(t):
                 notes.append(u"{0}: its schedule lists no sheets, so the "
                              u"master can't be rebuilt.".format(t))
@@ -156,14 +169,18 @@ class PrintWindow(forms.WPFWindow):
         self.CountText.Text = u"  \u00b7  ".join(parts)
 
     def _fill_tick_box(self):
+        self.TickBox.Items.Clear()
         self._choices = [(u"Choose...", None),
-                         (u"Not printed or revised since (in the master)",
+                         (u"Not exported or revised since (in the master)",
                           ("changed",)),
                          (u"Everything in the master's schedule",
                           ("schedule",)),
                          (u"Nothing", ("none",))]
         for rid, label in reversed(self.ctx.revisions):
             self._choices.append((u"On revision " + label, ("revision", rid)))
+        if self.ctx.in_session:
+            self._choices.append((u"Revit's in-session selection",
+                                  ("insession",)))
         for name in sorted(self.ctx.sheet_sets):
             self._choices.append((u"Sheet set: " + name, ("sheetset", name)))
         for label, _ in self._choices:
@@ -184,7 +201,7 @@ class PrintWindow(forms.WPFWindow):
         numbers = [r.Number for r in self.rows if r.Print] \
             if with_sheets else []
         if with_sheets and not numbers:
-            self.HintText.Text = u"Tick the sheets to print first."
+            self.HintText.Text = u"Tick the sheets to export first."
             return None
         return job.Spec(targets, numbers,
                         (self.DescriptionBox.Text or u"").strip(), date,
@@ -201,12 +218,56 @@ class PrintWindow(forms.WPFWindow):
             if self.TickBox.SelectedIndex >= 0 else None
         if choice is None:
             return
-        n = R.tick(self.rows, choice, self.ctx.sheet_sets)
+        if choice[0] == "insession":
+            choice = ("sheetset", u"(in-session)")
+            sets = {choice[1]: self.ctx.in_session or set()}
+        else:
+            sets = self.ctx.sheet_sets
+        n = R.tick(self.rows, choice, sets)
         self.SheetGrid.Items.Refresh()
         self._count()
         self.HintText.Text = u"Ticked {0} sheet{1}.".format(
             n, u"" if n == 1 else u"s")
         self.TickBox.SelectedIndex = 0
+
+    def on_save_set(self, sender, args):
+        from flylow_printset import notice, selection
+        numbers = self.ticked()
+        if not numbers:
+            self.HintText.Text = u"Tick the sheets to save as a sheet set first."
+            return
+        name = forms.ask_for_string(
+            default=u"{0} {1}".format(TOOL_NAME, self.DateBox.Text),
+            prompt=u"Name for the Revit sheet set with the {0} ticked "
+                   u"sheet{1}:".format(len(numbers),
+                                       u"" if len(numbers) == 1 else u"s"),
+            title=u"{0} - Save Sheet Set".format(TOOL_NAME))
+        if name is None:
+            return
+        name = name.strip()
+        problem, replaces = selection.set_name_problem(
+            name, list(self.ctx.sheet_sets))
+        if problem:
+            self.HintText.Text = problem
+            return
+        if replaces and not notice.ask(
+                u"Replace Sheet Set",
+                u"Replace the sheet set \u201c{0}\u201d?\nIts sheets become "
+                u"the {1} ticked here. Revit's Print and Export PDF dialogs "
+                u"use the same sets.".format(name, len(numbers)),
+                u"Replace sheet set", u"Keep the old set"):
+            return
+        try:
+            self.ctx.save_sheet_set(name, numbers)
+        except Exception as exc:
+            self.HintText.Text = (u"Revit couldn't save the sheet set: {0}. "
+                                  u"Nothing was changed.".format(exc))
+            return
+        self._fill_tick_box()
+        self.HintText.Text = (u"Saved sheet set \u201c{0}\u201d with {1} "
+                              u"sheet{2}. Ctrl+Z in Revit undoes it.".format(
+                                  name, len(numbers),
+                                  u"" if len(numbers) == 1 else u"s"))
 
     def on_search(self, sender, args):
         self._show_rows()

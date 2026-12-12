@@ -127,7 +127,7 @@ def run(spec, settings, sheets, export, merge, progress=None, user=None,
 
     total = len(spec.numbers) + len(targets)
     timer.plan(len(spec.numbers), len(targets),
-               u"print" if spec.numbers else u"rebuild",
+               u"print" if spec.numbers else u"rebuild",   # kind: kept for history
                names=list(spec.numbers))
     step = [0]
 
@@ -170,7 +170,7 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
         if len(setups) > 1:
             report.warnings.append(
                 u"{0} share a folder but use different PDF setups; sheets "
-                u"were printed once with “{1}”.".format(
+                u"were exported once with “{1}”.".format(
                     u", ".join(s["name"] for s in group),
                     lead.get("pdf_setup") or u"Revit defaults"))
         name = issuance_name(spec, settings, lead["name"])
@@ -186,7 +186,7 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
         linked = {} if earlier else _linked_export(
             spec, settings, sheets, order, group, folder, linker, report)
         for number in order:
-            if gi == 0 and not tick(u"Printing {0}".format(number)):
+            if gi == 0 and not tick(u"Exporting {0}".format(number)):
                 break
             if report.stopped:
                 break
@@ -293,7 +293,7 @@ def _linked_export(spec, settings, sheets, order, group, folder, linker,
                                 key=naming.natural_key)
         except Exception as exc:
             report.warnings.append(u"Couldn't work out which sheets the "
-                                   u"printed sheets point to ({0}); links "
+                                   u"exported sheets point to ({0}); links "
                                    u"may be missing.".format(exc))
             wanted = []
     chosen = set(ticked)
@@ -306,7 +306,7 @@ def _linked_export(spec, settings, sheets, order, group, folder, linker,
     try:
         try:
             with report.timer.step(
-                    timing.COMBINED, u"{0} printed + {1} for links".format(
+                    timing.COMBINED, u"{0} exported + {1} for links".format(
                         len(ticked), len(extras)),
                     sheet=True, count=len(ticked)):
                 combined = linker.export_many(
@@ -315,7 +315,7 @@ def _linked_export(spec, settings, sheets, order, group, folder, linker,
         except Exception as exc:
             report.warnings.append(u"Revit couldn't make the combined export "
                                    u"for links "
-                                   u"({0}); sheets were printed one by one, "
+                                   u"({0}); sheets were exported one by one, "
                                    u"without links.".format(exc))
             return {}
         out = {}
@@ -336,7 +336,7 @@ def _linked_export(spec, settings, sheets, order, group, folder, linker,
                 report.warnings.append(
                     u"The combined export had {0} pages for {1} sheets, so "
                     u"pages couldn't be matched to sheets; sheets were "
-                    u"printed one by one, without links.".format(
+                    u"exported one by one, without links.".format(
                         count, len(ticked) + len(extras)))
                 return {}
             with report.timer.step(timing.SPLIT, u"{0} page(s)".format(
@@ -344,7 +344,7 @@ def _linked_export(spec, settings, sheets, order, group, folder, linker,
                 split(combined, jobs)
         except Exception as exc:
             report.warnings.append(u"The combined export couldn't be split "
-                                   u"({0}); sheets were printed one by one, "
+                                   u"({0}); sheets were exported one by one, "
                                    u"without links.".format(exc))
             return {}
         report.link_targets = sorted(set(report.link_targets) | set(extras),
@@ -436,7 +436,7 @@ def _record_changes(rep, master, sheets, spec, now, user, failed):
         what = u"consultant split: {0} ({1})".format(
             spec.description, os.path.basename(spec.pdf))
     elif spec.numbers:
-        what = u"print: " + spec.description
+        what = u"export: " + spec.description
     else:
         what = u"rebuild only"
     header = u"{0}  {1}  {2}  ({3} pages)".format(

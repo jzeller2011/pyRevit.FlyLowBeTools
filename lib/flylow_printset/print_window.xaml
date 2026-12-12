@@ -17,7 +17,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Which master sets this print goes into -->
+        <!-- Which master sets this export goes into -->
         <Border Grid.Row="0" Style="{DynamicResource Section}" Margin="0,0,0,8">
             <DockPanel>
                 <Button x:Name="SettingsButton" DockPanel.Dock="Right" Content="Settings..." VerticalAlignment="Top"
@@ -34,7 +34,9 @@
         <DockPanel Grid.Row="1" Margin="0,0,0,6">
             <TextBlock Text="Tick:" VerticalAlignment="Center" Margin="0,0,6,0"/>
             <ComboBox x:Name="TickBox" Width="330" DockPanel.Dock="Left"
-                      ToolTip="Tick sheets in one go: every sheet on a revision, sheets not printed or revised since their last print, everything in the master's schedule, or a saved Revit sheet set. Then adjust by hand."/>
+                      ToolTip="Tick sheets in one go: every sheet on a revision, sheets not exported or revised since their last export, everything in the master's schedule, Revit's in-session selection or a saved Revit sheet set. Then adjust by hand."/>
+            <Button x:Name="SaveSetButton" DockPanel.Dock="Left" Content="Save as sheet set..." Margin="6,0,0,0"
+                    ToolTip="Save the ticked sheets as a Revit sheet set (the sets in Revit's Print and Export PDF dialogs), so they can be ticked again here or used in Revit. One undo step."/>
             <TextBlock x:Name="CountText" DockPanel.Dock="Right" Style="{DynamicResource Muted}"
                        VerticalAlignment="Center" Margin="10,0,0,0"/>
             <Grid Margin="10,0,0,0">
@@ -48,14 +50,14 @@
         <DataGrid x:Name="SheetGrid" Grid.Row="2" Style="{DynamicResource EditorGrid}"
                   AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                   SelectionMode="Extended" HeadersVisibility="Column"
-                  ToolTip="Tick the sheets to print. Select several rows (Shift or Ctrl+click), then click any of their tick boxes or press Space to tick or untick them all. Shift+click a tick box to set every row from the last box clicked.">
+                  ToolTip="Tick the sheets to export. Your ticks are kept for the next run while Revit is open, and copied to Revit's in-session selection. Select several rows (Shift or Ctrl+click), then click any of their tick boxes or press Space to tick or untick them all. Shift+click a tick box to set every row from the last box clicked.">
             <DataGrid.Columns>
-                <DataGridTemplateColumn Header="Print" Width="44" SortMemberPath="Print">
+                <DataGridTemplateColumn Header="Export" Width="50" SortMemberPath="Print">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <CheckBox IsChecked="{Binding Print, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                       HorizontalAlignment="Center"
-                                      ToolTip="Print this sheet. With several rows selected, a click sets them all."/>
+                                      ToolTip="Export this sheet. With several rows selected, a click sets them all."/>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
@@ -91,7 +93,7 @@
                 <TextBox x:Name="DateBox" Grid.Column="3" Padding="4,2"
                          ToolTip="Issue date, as YYYY-MM-DD. Fills {date}."/>
                 <CheckBox x:Name="IssuePdfBox" Grid.Row="1" Grid.ColumnSpan="4" Margin="0,8,0,0"
-                          Content="Also save the sheets printed now as one PDF in the issuance folder"
+                          Content="Also save the sheets exported now as one PDF in the issuance folder"
                           ToolTip="A combined PDF of just this issuance, named by the Issuance PDF pattern in Settings. It's never mistaken for a sheet."/>
                 <TextBlock x:Name="FolderText" Grid.Row="2" Grid.ColumnSpan="4" Style="{DynamicResource Muted}"
                            TextWrapping="Wrap" Margin="0,6,0,0"/>
@@ -103,11 +105,11 @@
                 <Button x:Name="SplitButton" Content="Split consultant PDF..."
                         ToolTip="Split a consultant's combined PDF into single sheets (named from its page labels) in the ticked master sets' folders, then rebuild them."/>
                 <Button x:Name="RebuildButton" Content="Rebuild masters only"
-                        ToolTip="Print nothing: rebuild the ticked master sets from the PDFs already in their folders. Use after a schedule changes or a consultant's sheets are added."/>
-                <Button x:Name="PrintButton" Content="Print" IsDefault="True" Style="{DynamicResource AccentButton}"
-                        ToolTip="Print the ticked sheets into a new issuance folder, then rebuild the ticked master sets. Ctrl+Enter does the same."/>
+                        ToolTip="Export nothing: rebuild the ticked master sets from the PDFs already in their folders. Use after a schedule changes or a consultant's sheets are added."/>
+                <Button x:Name="PrintButton" Content="Export PDF" IsDefault="True" Style="{DynamicResource AccentButton}"
+                        ToolTip="Export the ticked sheets as PDFs (Revit's Export PDF, one file a sheet) into a new issuance folder, then rebuild the ticked master sets. Ctrl+Enter does the same."/>
                 <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Margin="0"
-                        ToolTip="Close without printing. Esc does the same."/>
+                        ToolTip="Close without exporting. Your ticks are kept for next time. Esc does the same."/>
             </StackPanel>
             <Border x:Name="HelpMark" DockPanel.Dock="Left" Width="16" Height="16" CornerRadius="8"
                     BorderThickness="1" BorderBrush="{DynamicResource FgMuted}" Margin="0,0,6,0"

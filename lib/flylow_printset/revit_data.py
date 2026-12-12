@@ -9,7 +9,7 @@ import os
 from Autodesk.Revit.DB import (  # noqa: E402
     BuiltInCategory, BuiltInParameter, ElementId, ExportPDFSettings,
     FilteredElementCollector, PDFExportOptions, Revision, SectionType,
-    ViewSchedule, ViewSheet, ViewSheetSet,
+    Transaction, ViewSchedule, ViewSet, ViewSheet, ViewSheetSet,
 )
 from System.Collections.Generic import List  # noqa: E402
 
@@ -107,6 +107,79 @@ def sheet_sets(doc):
             continue
         out[vs.Name] = nums
     return out
+
+
+def _view_set(doc, sheet_ids):
+    vset = ViewSet()
+    for i in sheet_ids:
+        v = doc.GetElement(i)
+        if v is not None:
+            vset.Insert(v)
+    return vset
+
+
+def in_session_numbers(doc):
+    """Sheet numbers in Revit's in-session Print/Export selection, or
+    None when it can't be read."""
+    try:
+        views = doc.PrintManager.ViewSheetSetting.InSession.Views
+        return set(v.SheetNumber for v in views if isinstance(v, ViewSheet))
+    except Exception:
+        return None
+
+
+def set_in_session(doc, sheet_ids):
+    """Copy the ticked sheets into Revit's in-session selection, so
+    Revit's own Print and Export PDF dialogs see them. Best effort, no
+    transaction (it isn't stored in the model). GUESS: Untested whether
+    Revit's dialogs pick it up. Returns True when Revit accepted it."""
+    try:
+        setting = doc.PrintManager.ViewSheetSetting
+        setting.InSession.Views = _view_set(doc, sheet_ids)
+        return True
+    except Exception:
+        return False
+
+
+def save_sheet_set(doc, name, sheet_ids):
+    """Save the sheets as a named Print/Export sheet set (replacing one
+    of that name), as one undo step. Follows the approach on the Revit
+    API forum (2015): set the current set's views, then Save / SaveAs.
+    GUESS: Untested in Revit 2025."""
+    existing = None
+    for vs in FilteredElementCollector(doc).OfClass(ViewSheetSet):
+        if vs.Name.lower() == name.lower():
+            existing = vs
+    t = Transaction(doc, u"Print Set - Save sheet set")
+    t.Start()
+    try:
+        setting = doc.PrintManager.ViewSheetSetting
+        vset = _view_set(doc, sheet_ids)
+        if existing is not None:
+            setting.CurrentViewSheetSet = existing
+            setting.CurrentViewSheetSet.Views = vset
+            setting.Save()
+        else:
+            setting.CurrentViewSheetSet = setting.InSession
+            setting.CurrentViewSheetSet.Views = vset
+            setting.SaveAs(name)
+        t.Commit()
+    except Exception:
+        if t.HasStarted() and not t.HasEnded():
+            t.RollBack()
+        raise
+    return existing is not None
+
+
+def post_export_pdf(uiapp):
+    """Ask Revit to open its own Export PDF dialog once this command
+    ends (PostableCommand.ExportPDF). Returns True when posted."""
+    from Autodesk.Revit.UI import PostableCommand, RevitCommandId
+    cid = RevitCommandId.LookupPostableCommandId(PostableCommand.ExportPDF)
+    if cid is None or not uiapp.CanPostCommand(cid):
+        return False
+    uiapp.PostCommand(cid)
+    return True
 
 
 def sheet_schedules(doc):
