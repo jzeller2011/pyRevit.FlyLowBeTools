@@ -28,18 +28,45 @@ def replace(src, dst):
         return
     except AttributeError:
         pass
-    try:                                # IronPython: .NET File.Replace
-        from System.IO import File
-        if File.Exists(dst):
-            File.Replace(src, dst, None)
-        else:
-            File.Move(src, dst)
-        return
+    try:
+        from System.IO import File, FileAttributes
     except ImportError:
-        pass
+        File = None
+    if File is not None:                # IronPython
+        replace_dotnet(src, dst, File, FileAttributes)
+        return
     if os.path.exists(dst):
         os.remove(dst)
     os.rename(src, dst)
+
+
+def replace_dotnet(src, dst, File, FileAttributes):
+    """IronPython: File.Replace, else overwrite with a copy.
+
+    File.Replace (Win32 ReplaceFile) is refused with "Access to the path
+    is denied" on some network shares and synced folders, and when the
+    target is read-only or hidden (found in Jim's first test, 2026-12-12).
+    So: clear the target's attributes, try File.Replace, and if that's
+    refused copy over the target and delete the temporary file. The copy
+    isn't atomic, but the master's previous version is already in
+    _history by then."""
+    if not File.Exists(dst):
+        File.Move(src, dst)
+        return
+    try:
+        File.SetAttributes(dst, FileAttributes.Normal)
+    except Exception:
+        pass
+    try:
+        File.Replace(src, dst, None)
+        return
+    except Exception:
+        pass
+    File.Copy(src, dst, True)
+    try:
+        File.Delete(src)
+    except Exception:
+        pass
 
 
 def history_dir(master):

@@ -185,8 +185,12 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
                 entries = [(p, _bookmark(sheets, n)) for n, p in printed]
                 res = merge(entries, files.temp_beside(out), True)
                 if res.pages:
-                    files.replace(files.temp_beside(out), out)
-                    report.issue_pdfs.append(out)
+                    try:
+                        files.replace(files.temp_beside(out), out)
+                        report.issue_pdfs.append(out)
+                    except Exception as exc:
+                        report.warnings.append(u"The issuance PDF couldn't "
+                                               u"be saved: {0}".format(exc))
                 for path, msg in res.failed:
                     report.warnings.append(u"{0} left out of the issuance "
                                            u"PDF: {1}".format(path, msg))
@@ -199,7 +203,7 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
             "sheets": revs})
         try:
             issuelog.save(lead["folder"], log)
-        except (IOError, OSError) as exc:
+        except Exception as exc:        # .NET errors arrive as SystemError
             report.warnings.append(u"The issuance log couldn't be saved: "
                                    u"{0}".format(exc))
         if report.stopped:
@@ -252,7 +256,7 @@ def _rebuild(s, spec, settings, sheets, merge, now):
         rep.backup = files.backup(master, settings.get("history_keep", 10),
                                   now)
         files.replace(tmp, master)
-    except (IOError, OSError) as exc:
+    except Exception as exc:            # .NET errors arrive as SystemError
         rep.error = u"The master couldn't be replaced: {0}".format(exc)
         return rep
     rep.pages = res.pages

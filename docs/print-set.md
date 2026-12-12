@@ -1,4 +1,4 @@
-# Print Set (v0.1)
+# Print Set (v0.1.1)
 
 **FlyLowBeTools → Sheets → Print Set.** Prints sheets for an issuance, one PDF per sheet, into that issuance's own folder. It then rebuilds one or more **master sets**, such as "Contract Documents" or "Client Presentation". Each master always holds the newest PDF of every sheet in its Sheet List schedule, in the schedule's order, with a bookmark per sheet.
 
@@ -6,6 +6,11 @@
 - **Shift-click**, or **Settings...** in the window: opens the master sets and name patterns. The first run opens Settings first.
 
 **Status:** first build. The logic (naming, folder scan, schedule order, master rebuild, issuance log, the whole print run with a stand-in for Revit) is written and tested in CPython (33 tests). The windows, the Revit export, the settings stored in the model, and PDFsharp inside Revit are written but **untested in Revit**. Anything marked **GUESS** here or in the code needs checking.
+
+## v0.1.1 (2026-12-12)
+
+- **Fixed:** the second print stopped with "Access to the path is denied" when it overwrote the issuance log. .NET's `File.Replace` is refused on some network shares and synced folders. Overwriting now clears the target's read-only and hidden flags, tries `File.Replace`, and falls back to copying over the file. This applies to the log, the issuance PDF and the master.
+- A log or issuance PDF that can't be saved is now a warning in the results, not a crash.
 
 ## Decisions (Jim, 2026-12-11)
 
