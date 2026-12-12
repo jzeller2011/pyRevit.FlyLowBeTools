@@ -289,7 +289,7 @@ def log_lines(timer):
         if kind in ("end", "fail"):
             out.append(u"{0:>8}  {1}{2}{3}  {4}".format(
                 fmt(at), name, u": " if detail else u"", detail,
-                (u"FAILED after " if kind == "fail" else u"") + fmt(secs)))
+                (u"problem after " if kind == "fail" else u"") + fmt(secs)))
         elif kind == "note":
             out.append(u"{0:>8}  {1}".format(fmt(at), detail))
     out.append(u"Total {0} for {1} sheet(s).".format(

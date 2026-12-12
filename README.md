@@ -13,8 +13,8 @@ In-house pyRevit tools for Revit 2025 (pyRevit 6.4, IronPython 2.7), packaged as
 | NoMoreCopy1 (v1.2.0) | Views | Toggle: duplicate one view or sheet and a rename box pops up (a sheet's views too), so "Copy 1" names never stick | [docs/no-more-copy1.md](docs/no-more-copy1.md) |
 | ColorSchemeCopy (v0.1) | Areas | Copy a colour scheme to other area schemes, Rooms or Spaces (title, Color By parameter and every entry, used or not), with Replace or Merge | [docs/color-scheme-copy.md](docs/color-scheme-copy.md) |
 | Tab Layouts (v0.1) | Tabs | Save the open view tabs as a named layout (tab groups, floating windows, zoom) and open it again later, closing or keeping the tabs you have open | [docs/tab-layouts.md](docs/tab-layouts.md) |
-| Standards Manual (v0.4) | Standards | Browse and search the firm standards and project manual (Word or PDF files) in a window beside Revit, headings, numbering and pictures included | [docs/standards-manual.md](docs/standards-manual.md) |
-| Print Set (v0.6) | Sheets | Print an issuance (one PDF per sheet, in its own folder) and keep master "current set" PDFs up to date with the newest print of every sheet, in Sheet List schedule order | [docs/print-set.md](docs/print-set.md) |
+| Standards Manual (v0.4.1) | Standards | Browse and search the firm standards and project manual (Word or PDF files) in a window beside Revit, headings, numbering and pictures included | [docs/standards-manual.md](docs/standards-manual.md) |
+| Print Set (v0.6.1) | Sheets | Print an issuance (one PDF per sheet, in its own folder) and keep master "current set" PDFs up to date with the newest print of every sheet, in Sheet List schedule order | [docs/print-set.md](docs/print-set.md) |
 
 Retired: **Area Boundaries** (v1.2.1, archived 2026-12-11). Its code and docs are in [archive/area-boundaries/](archive/area-boundaries/README.md).
 

@@ -313,7 +313,8 @@ def _linked_export(spec, settings, sheets, order, group, folder, linker,
                     [sheets[n] for n in ticked + extras], tmp, LINK_STEM,
                     lead.get("pdf_setup"))
         except Exception as exc:
-            report.warnings.append(u"The combined export for links failed "
+            report.warnings.append(u"Revit couldn't make the combined export "
+                                   u"for links "
                                    u"({0}); sheets were printed one by one, "
                                    u"without links.".format(exc))
             return {}
@@ -342,7 +343,7 @@ def _linked_export(spec, settings, sheets, order, group, folder, linker,
                     len(jobs))):
                 split(combined, jobs)
         except Exception as exc:
-            report.warnings.append(u"Splitting the combined export failed "
+            report.warnings.append(u"The combined export couldn't be split "
                                    u"({0}); sheets were printed one by one, "
                                    u"without links.".format(exc))
             return {}

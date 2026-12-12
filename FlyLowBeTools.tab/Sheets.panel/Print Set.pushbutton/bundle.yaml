@@ -1,6 +1,6 @@
 title: Print Set
 tooltip: |-
-  Print Set  v0.6
+  Print Set  v0.6.1
   Print sheets for an issuance (one PDF per sheet, in its own folder) and keep master "current set" PDFs up to date with the newest print of every sheet, in Sheet List schedule order.
 
   Click: pick master sets and sheets, then print.

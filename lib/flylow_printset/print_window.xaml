@@ -67,6 +67,8 @@
                 <DataGridTextColumn Header="Status" Binding="{Binding Status}" IsReadOnly="True" Width="100"/>
             </DataGrid.Columns>
         </DataGrid>
+        <TextBlock x:Name="EmptyText" Grid.Row="2" Style="{DynamicResource Muted}" Visibility="Collapsed"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" IsHitTestVisible="False"/>
 
         <!-- The issuance -->
         <Border Grid.Row="3" Style="{DynamicResource Section}" Margin="0,8,0,0">

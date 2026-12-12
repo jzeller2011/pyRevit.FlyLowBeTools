@@ -270,6 +270,15 @@ class ViewerWindow(forms.WPFWindow):
             len(hits) if len(hits) < 200 else u"200+",
             u"" if len(hits) == 1 else u"s")
         self.ResultList.Items.Clear()
+        if not hits:                 # UX §5: never a blank list
+            empty = ListBoxItem()
+            empty.IsEnabled = False
+            empty.Content = (u"No sections match. Try fewer words, or pick "
+                             u"All documents above." if only is not None
+                             else u"No sections match. Try fewer or shorter "
+                             u"words.") if self.rows else \
+                u"The manual hasn't been read yet. Refresh reads it."
+            self.ResultList.Items.Add(empty)
         for score, doc_no, path, node, snip in hits:
             self.ResultList.Items.Add(self._result_item(doc_no, path, node,
                                                         snip))
@@ -297,7 +306,8 @@ class ViewerWindow(forms.WPFWindow):
 
     def on_result_select(self, sender, args):
         item = self.ResultList.SelectedItem
-        if item is not None:
+        if item is not None and isinstance(getattr(item, "Tag", None),
+                                           tuple):
             self.show_section(item.Tag[0], item.Tag[1])
 
     # ----- reader -------------------------------------------------------

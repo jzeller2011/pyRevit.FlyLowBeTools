@@ -35,7 +35,7 @@ from System.Windows.Threading import DispatcherPriority  # noqa: E402
 
 from pyrevit import forms  # noqa: E402
 
-from flylow_printset import TOOL_NAME, __version__, hints, timing  # noqa: E402
+from flylow_printset import TOOL_NAME, __version__, hints, placing, timing  # noqa: E402
 
 XAML = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                     "run_window.xaml")
@@ -46,8 +46,8 @@ _FILL = {PENDING: "StatePending", CURRENT: "StatePending", DONE: "Accent",
          SLOW: "BannerWarn", FAILED: "InvalidBorder",
          SKIPPED: "StateSkipped"}
 _STATE_TEXT = {PENDING: u"waiting", CURRENT: u"running", DONE: u"done",
-               SLOW: u"done, slow", FAILED: u"failed",
-               SKIPPED: u"not printed (placeholder, failed or stopped)"}
+               SLOW: u"done, slow", FAILED: u"not printed (a problem)",
+               SKIPPED: u"not printed (placeholder, a problem, or stopped)"}
 
 _BUSY = (timing.COMBINED, timing.EXPORT, timing.SPLIT_PDF, timing.MERGE)
 
@@ -81,7 +81,7 @@ class RunWindow(forms.WPFWindow):
             WindowInteropHelper(self).Owner = uiapp.MainWindowHandle
         except Exception:
             pass
-        self.Title = u"{0}  v{1} - run".format(TOOL_NAME, __version__)
+        self.Title = u"{0} - Run  v{1}".format(TOOL_NAME, __version__)
         self.TitleText.Text = title
         self.title = title
         self.project = project or u""
@@ -105,6 +105,8 @@ class RunWindow(forms.WPFWindow):
         self.OpenButton.Click += self.on_open
         self.PreviewKeyDown += self.on_key
         self.Closing += self.on_closing
+        placing.track(self, "run_window", (760, 460),
+                      when=lambda: not self.running)
 
     # ----- called by the run --------------------------------------------------
 
@@ -227,7 +229,7 @@ class RunWindow(forms.WPFWindow):
         sheet_step = timer.sheet_times and timer.sheet_times[-1][0] == detail
         note = u""
         if kind == "fail":
-            note = u"failed"
+            note = u"problem"
         elif sheet_step and timer.is_slow(seconds):
             slow = True
             note = u"slow ({0:.1f}x average)".format(
@@ -289,7 +291,7 @@ class RunWindow(forms.WPFWindow):
     def on_loading_row(self, sender, args):
         item = args.Row.Item
         if getattr(item, "slow", False) or getattr(item, "Note", u"") == \
-                u"failed":
+                u"problem":
             args.Row.Background = self._brush(
                 "BannerWarn" if item.slow else "StateInvalid")
         else:
@@ -360,7 +362,7 @@ def _end_text(report):
         bits.append(u"{0} sheet file{1} written".format(
             len(report.printed), u"" if len(report.printed) == 1 else u"s"))
     if report.failed:
-        bits.append(u"{0} failed".format(len(report.failed)))
+        bits.append(u"{0} couldn't be printed".format(len(report.failed)))
     rebuilt = [sr for sr in report.sets if not sr.error]
     if report.sets:
         bits.append(u"{0} of {1} master{2} rebuilt".format(

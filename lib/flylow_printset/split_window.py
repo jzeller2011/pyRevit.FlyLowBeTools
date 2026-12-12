@@ -17,7 +17,7 @@ from System.Windows.Interop import WindowInteropHelper  # noqa: E402
 
 from pyrevit import forms  # noqa: E402
 
-from flylow_printset import (TOOL_NAME, config, consultant, hints,  # noqa: E402
+from flylow_printset import (TOOL_NAME, config, consultant, hints, placing,  # noqa: E402
                              job, pdf_ops)
 
 XAML = os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -38,7 +38,7 @@ class SplitWindow(forms.WPFWindow):
             WindowInteropHelper(self).Owner = uiapp.MainWindowHandle
         except Exception:
             pass
-        self.Title = u"{0} - Split consultant PDF".format(TOOL_NAME)
+        self.Title = u"{0} - Split Consultant PDF".format(TOOL_NAME)
         self.ctx = ctx
         self.spec = None
         self.rows = []
@@ -66,6 +66,7 @@ class SplitWindow(forms.WPFWindow):
         self.CancelButton.Click += lambda s, a: self.Close()
         self._fill_folders()
         self.Loaded += lambda s, a: self.on_browse(None, None)
+        placing.track(self, "split_window", (680, 460))
 
     def targets(self):
         return [b.Content for b in self._boxes if b.IsChecked]
@@ -99,6 +100,8 @@ class SplitWindow(forms.WPFWindow):
         self.rows = consultant.plan_rows(labels, self.ctx.sheets,
                                          self.ctx.settings)
         self.PageGrid.ItemsSource = self.rows
+        self.EmptyText.Text = u"" if self.rows else \
+            u"This PDF has no pages. Browse for another one."
         matched = sum(1 for r in self.rows if r.number)
         self.HintText.Text = (u"{0} pages, {1} matched to sheets in the "
                               u"model.").format(len(self.rows), matched)

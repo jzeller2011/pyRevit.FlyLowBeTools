@@ -1,4 +1,4 @@
-# Standards Manual (v0.4)
+# Standards Manual (v0.4.1)
 
 **FlyLowBeTools → Standards → Standards Manual.** Opens the firm's standards / project manual (a folder of Word or PDF files) in a window beside Revit. The left side lists every document's headings as a tree; typing in the search box swaps the tree for ranked results with snippets. The right side shows the picked section and everything under it, with search words highlighted and pictures drawn where they sit.
 
@@ -7,6 +7,11 @@
 - **First run:** the settings window opens first, to pick the folder.
 
 Status: skeleton. The readers, numbering, pictures, index and search are written and tested in CPython (11 tests) against sample Word files and PDFs. The windows and button are written but **untested in Revit**. Anything marked **GUESS** below or in the code needs checking.
+
+## v0.4.1 changes: UX checklist pass
+
+- A search with no hits says so and suggests what to try, instead of an empty list (docs/ux-standards.md §5).
+- What's still missing is listed under UX checklist gaps in [ui-standards.md](ui-standards.md#ux-checklist-gaps).
 
 ## v0.4 changes: Word text keeps its layout
 

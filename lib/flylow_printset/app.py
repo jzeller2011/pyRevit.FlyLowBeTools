@@ -64,8 +64,10 @@ class Context(object):
         return scan.scan_set(self.set_by_name(name), self.matcher())
 
 
-def _alert(text, warn=False):
-    forms.alert(text, title=TOOL_NAME, warn_icon=warn)
+def _alert(text, warn=False, title=None):
+    """Revit-style notice titled "Print Set - <short title>"."""
+    forms.alert(text, title=u"{0} - {1}".format(TOOL_NAME, title or (
+        u"Problem" if warn else u"Notice")), warn_icon=warn)
 
 
 def _where_text(where, reason=None):
@@ -88,20 +90,22 @@ def open_settings(uiapp, doc, settings, where):
         return None
     where, reason = storage.save(doc, dlg.data)
     if where == "user":
-        _alert(_where_text(where, reason), warn=True)
+        _alert(_where_text(where, reason), warn=True,
+               title=u"Settings Saved for You Only")
     return dlg.data
 
 
 def run(uiapp, shift_click=False):
     uidoc = uiapp.ActiveUIDocument
     if uidoc is None or uidoc.Document.IsFamilyDocument:
-        _alert(u"Open a project (not a family) first.")
+        _alert(u"Open a project (not a family) first.",
+               title=u"Open a Project")
         return
     doc = uidoc.Document
     problem = pdf_ops.available()
     if problem:
         _alert(u"PDFs can't be joined on this computer, so masters can't be "
-               u"built.\n\n" + problem, warn=True)
+               u"built.\n\n" + problem, warn=True, title=u"PDF Library Missing")
         return
     settings, where = storage.load(doc)
     if shift_click or not settings["sets"]:
@@ -247,7 +251,7 @@ def _show_report(report, spec):
     out = script.get_output()
     out.set_title(TOOL_NAME)
     if report.blocked:
-        _alert(u"\n".join(report.blocked), warn=True)
+        _alert(u"\n".join(report.blocked), warn=True, title=u"Nothing Printed")
         return
     kind = u"split consultant PDF" if getattr(spec, "pdf", None) else (
         u"print" if spec.numbers else u"rebuild masters")

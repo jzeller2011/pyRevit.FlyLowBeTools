@@ -1,4 +1,4 @@
-# Print Set (v0.6)
+# Print Set (v0.6.1)
 
 **FlyLowBeTools → Sheets → Print Set.** Prints sheets for an issuance, one PDF per sheet, into that issuance's own folder. It then rebuilds one or more **master sets**, such as "Contract Documents" or "Client Presentation". Each master always holds the newest PDF of every sheet in its Sheet List schedule, in the schedule's order, with a bookmark per sheet.
 
@@ -6,6 +6,17 @@
 - **Shift-click**, or **Settings...** in the window: opens the master sets and name patterns. The first run opens Settings first.
 
 **Status:** v0.1 to v0.4 tested in Revit 2025 by Jim (2026-12-12). The v0.5 run window and multi-select ticking are tested in CPython only (timing and click logic).
+
+## v0.6.1 (2026-12-12): UX checklist pass
+
+Brought in line with [docs/ux-standards.md](ux-standards.md) after merging upstream:
+
+- The print, split and run windows reopen where they were closed (`flylow_ui.window_place`).
+- No blank grids: the sheet list says when the filter hides everything or the model has no sheets; the split window says to browse for a PDF.
+- The count under the sheet list adds how many rows are selected and how many the filter shows.
+- Revit-style window and notice titles ("Print Set - Split Consultant PDF", "Print Set - Nothing Printed").
+- Softer wording: "couldn't", "a problem", never "failed".
+- What's still missing is listed under UX checklist gaps in [ui-standards.md](ui-standards.md#ux-checklist-gaps).
 
 ## v0.6 (2026-12-12): consultant sheet links
 

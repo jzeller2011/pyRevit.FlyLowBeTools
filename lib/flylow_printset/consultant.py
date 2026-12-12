@@ -220,7 +220,7 @@ def run(spec, settings, sheets, split, merge, now=None, user=None,
                     for (_, src), (_, dst) in zip(written_once, wanted):
                         shutil.copy2(src, dst)
         except Exception as exc:
-            report.warnings.append(u"Splitting into {0} failed: {1}".format(
+            report.warnings.append(u"Couldn't split into {0}: {1}".format(
                 folder, exc))
             continue
         for (r, stem), (_, path) in zip(jobs_rows, wanted):

@@ -61,7 +61,7 @@ def test_failed_step_is_recorded_and_raises():
             clock.now += 1.0
             raise ValueError("boom")
     assert events[-1][0] == "fail"
-    assert u"FAILED" in timing.log_lines(t)[0]
+    assert u"problem after" in timing.log_lines(t)[0]
 
 
 def test_listener_errors_never_break_the_run():

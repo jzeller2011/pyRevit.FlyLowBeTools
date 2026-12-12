@@ -20,7 +20,7 @@ Revit / WPF side (IronPython):
 """
 APP_NAME = u"FlyLowBeTools"
 TOOL_NAME = u"Print Set"
-__version__ = u"0.6"
+__version__ = u"0.6.1"
 CONFIG_SECTION = "flylow_print_set"
 LOG_FILENAME = u"_printset_log.json"
 HISTORY_DIRNAME = u"_history"

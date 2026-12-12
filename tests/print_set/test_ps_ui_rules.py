@@ -73,3 +73,22 @@ def test_run_window_uses_palette_brushes_only():
     fills = re.findall(r'"(State\w+|Accent|BannerWarn|InvalidBorder)"', src)
     assert fills and set(fills) <= names
     assert u"Tagline" not in src           # magenta stays in the XAML tagline
+
+
+def test_ux_checklist_basics():
+    """docs/ux-standards.md: no blank grids, windows reopen where they
+    were, Revit-style titles, softer words."""
+    for name in ("print_window.xaml", "split_window.xaml"):
+        assert u'x:Name="EmptyText"' in _read(os.path.join(LIB, name))
+    for name in ("print_window.py", "split_window.py", "run_window.py"):
+        assert u"placing.track(self" in _read(os.path.join(LIB, name))
+    for name in ("settings_window.xaml", "split_window.xaml",
+                 "run_window.xaml"):
+        title = re.search(r'Title="([^"]+)"', _read(
+            os.path.join(LIB, name))).group(1)
+        tool, short = title.split(u" - ")
+        assert tool == u"Print Set"
+        assert all(w[0].isupper() for w in short.split()), title
+    for name in ("job.py", "consultant.py", "run_window.py", "app.py"):
+        said = re.findall(r'u"[^"]*"', _read(os.path.join(LIB, name)))
+        assert not [t for t in said if u"failed" in t.lower()], name

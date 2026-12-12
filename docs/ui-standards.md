@@ -146,3 +146,20 @@ The UX checklist (docs/ux-standards.md) applies to every tool. What an existing 
 
 - Library scans show status text, not a progress bar.
 - Colours come from its own palette (see the known gap at the top of this page).
+
+**Print Set 0.6.1**
+
+- The sheet list sorts by header click, but the sort, column widths and column order aren't remembered, and there's no column menu.
+- Settings is a dialog, so it opens centred on Revit and doesn't remember its size.
+- Notices are pyRevit's alert box (titled "Print Set - ..."), not a Revit TaskDialog.
+- Opening the print window reads the model and scans the sheet folders with no busy note; on a slow share this may pass 10 s (Untested).
+- During one long Revit call (a combined export) the run window can't redraw: Revit is busy. It says so and catches up when the call ends.
+- "Print" is the office's word for it; Revit calls the same thing Export PDF.
+
+**Standards Manual 0.4.1**
+
+- The viewer remembers its spot with its own code, not `flylow_ui.window_place`, so a spot on a monitor that's gone isn't checked the same way.
+- Settings is a dialog: opens centred, size not remembered.
+- Esc with text in the search box clears it; whether pyRevit's own Esc handling then also closes the window is Untested.
+- Reading the manual shows status text and a Stop button, not a progress bar.
+

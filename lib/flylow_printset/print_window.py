@@ -26,7 +26,7 @@ from System.Windows.Threading import DispatcherPriority  # noqa: E402
 
 from pyrevit import forms  # noqa: E402
 
-from flylow_printset import TOOL_NAME, __version__, hints, job, scan, rows as R  # noqa: E402
+from flylow_printset import TOOL_NAME, __version__, hints, job, placing, scan, rows as R  # noqa: E402
 
 XAML = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                     "print_window.xaml")
@@ -91,6 +91,8 @@ class PrintWindow(forms.WPFWindow):
         self.SplitButton.Click += self.on_split
         self.PrintButton.Click += self.on_print
         self.CancelButton.Click += lambda s, a: self.Close()
+        self.SheetGrid.SelectionChanged += lambda s, a: self._count()
+        placing.track(self, "print_window", (720, 460))
         self._refresh_rows()
         self.DescriptionBox.Focus()
 
@@ -131,11 +133,27 @@ class PrintWindow(forms.WPFWindow):
         self.SheetGrid.ItemsSource = [r for r in self.rows
                                       if R.matches(r, text)]
         self.SearchHint.Visibility = _visible(not text)
+        shown = len(self.SheetGrid.ItemsSource)
+        if shown:
+            self.EmptyText.Text = u""
+        elif text:
+            self.EmptyText.Text = (u"No sheets match \u201c{0}\u201d. Esc "
+                                   u"clears the filter.".format(text))
+        else:
+            self.EmptyText.Text = u"This model has no sheets yet."
+        self.EmptyText.Visibility = _visible(not shown)
         self._count()
 
     def _count(self):
         n = sum(1 for r in self.rows if r.Print)
-        self.CountText.Text = u"{0} of {1} ticked".format(n, len(self.rows))
+        parts = [u"{0} of {1} ticked".format(n, len(self.rows))]
+        selected = self.SheetGrid.SelectedItems.Count
+        if selected > 1:
+            parts.append(u"{0} selected".format(selected))
+        shown = len(self.SheetGrid.ItemsSource or [])
+        if shown != len(self.rows):
+            parts.append(u"{0} shown (filter on)".format(shown))
+        self.CountText.Text = u"  \u00b7  ".join(parts)
 
     def _fill_tick_box(self):
         self._choices = [(u"Choose...", None),
