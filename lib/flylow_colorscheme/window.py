@@ -110,7 +110,7 @@ class CopyWindow(forms.WPFWindow):
             try:
                 self.source = self.describe(scheme_id)
             except Exception as exc:
-                self.SourceInfo.Text = u"Couldn't read it: {0}".format(exc)
+                self.SourceInfo.Text = u"Unable to read this scheme ({0}). Pick another one.".format(exc)
             else:
                 self.SourceInfo.Text = hints.source_text(
                     self.source["title"], self.source["param"]["name"],

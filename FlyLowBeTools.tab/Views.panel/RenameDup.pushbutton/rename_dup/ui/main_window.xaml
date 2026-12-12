@@ -438,8 +438,8 @@
                             </StackPanel>
                             </StackPanel>
                         </DockPanel>
-                        <TextBlock DockPanel.Dock="Bottom" Margin="0,6,0,0" Style="{DynamicResource Muted}"
-                                   Text="Double-click a name in New to type it yourself; clear it to go back to the rules. Hover a row to see why it's flagged."/>
+                        <TextBlock x:Name="PreviewNote" DockPanel.Dock="Bottom" Margin="0,6,0,0" Style="{DynamicResource Muted}"
+                                   TextWrapping="Wrap"/>
                         <Grid>
                             <DataGrid x:Name="PreviewGrid" Style="{StaticResource ListGrid}"
                                       CellStyle="{StaticResource ListCell}"

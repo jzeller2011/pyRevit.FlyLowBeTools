@@ -1,0 +1,11 @@
+title: Super Align
+tooltip: >-
+  A small palette, bottom-left, that lines up whatever is selected: tags,
+  text, detail items, families, walls, viewports on sheets. Align Left,
+  Center, Right, Top, Middle or Bottom to the selection, a key object or
+  a picked line; pinned elements stay put and the rest line up to them.
+  Distribute with equal gaps. Edges follow the screen, also in rotated
+  views. Each click is one Revit undo step. v0.2
+author: Aaron McCauley
+engine:
+  persistent: true

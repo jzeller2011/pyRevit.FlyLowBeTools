@@ -9,7 +9,8 @@ SHORTCUTS = (
     (u"Space", u"tick or untick the selected items"),
     (u"Ctrl or Shift + click", u"select several rows"),
     (u"Up / Down in Copies of each", u"add or take away one copy"),
-    (u"Double-click or F2", u"type a name in the preview's New column"),
+    (u"Click a selected row's New name, double-click or F2",
+     u"type a name in the preview's New column"),
     (u"Enter", u"keep the typed name"),
     (u"Esc", u"cancel typing, or close the window"),
     (u"Ctrl+Z in Revit", u"undo the whole batch afterwards"),
@@ -17,12 +18,24 @@ SHORTCUTS = (
 
 _HINTS = {
     "items": u"Space tick selected  ·  Ctrl/Shift+click select several",
-    "preview": u"Double-click or F2 type a name  ·  "
+    "preview": u"Click again or F2 type a name  ·  "
                u"Ctrl/Shift+click select rows",
     "editing": u"Enter keep  ·  Esc cancel",
     "copies": u"Up/Down change the count  ·  Esc close",
 }
 _DEFAULT = u"Esc close"
+
+
+PREVIEW_HELP = (u"To type a name yourself, click a selected row's New name "
+                u"(or double-click, or F2); clear it to go back to the "
+                u"rules. Click a flagged row to see why here.")
+
+
+def preview_note(message):
+    """Line under the preview: the selected row's reason, else help."""
+    if message:
+        return u"Why: " + message
+    return PREVIEW_HELP
 
 
 def hint(context):

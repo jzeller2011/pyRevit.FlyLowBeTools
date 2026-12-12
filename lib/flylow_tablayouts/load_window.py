@@ -15,6 +15,7 @@ from pyrevit import forms
 
 from flylow_tablayouts import APP_NAME, __version__, hints, layout as L
 from flylow_ui import theme
+from flylow_ui.ask import ask
 
 XAML = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                     "load_window.xaml")
@@ -128,14 +129,19 @@ class LoadWindow(forms.WPFWindow):
         name = self._selected()
         if name is None:
             return
-        if not forms.alert(u"Delete the saved layout “{0}”?".format(name),
-                           title=APP_NAME, yes=True, no=True):
+        if not ask(hints.delete_question(name), u"Delete layout",
+                   u"Keep it", title=APP_NAME + u" - Delete layout"):
             return
         if self.on_delete_cb(name):
             self.layouts.pop(name, None)
             self._fill()
             self.on_select(None, None)
             self.HintText.Text = u"Deleted “{0}”.".format(name)
+            # A delete can't be cancelled, so the button now just closes
+            # (UX standards §4: Cancel only if it really undoes).
+            self.CancelButton.Content = u"Close"
+            self.CancelButton.ToolTip = u"Close without loading. Esc " \
+                                        u"does the same."
 
     def on_load(self, sender, args):
         name = self._selected()

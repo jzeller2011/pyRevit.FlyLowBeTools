@@ -50,3 +50,18 @@ def test_magenta_only_on_the_tagline():
 def test_every_state_has_a_meaning():
     states = {k for k in palette.PALETTES["dark"] if k.startswith("State")}
     assert states == set(palette.STATE_MEANINGS)
+
+
+def test_pane_edges_visible_on_their_section():
+    for theme, colors in palette.PALETTES.items():
+        for key in palette.PANE_EDGES:
+            ratio = contrast(colors[key], colors["PaneSection"])
+            assert ratio >= ICON_MIN, (theme, key, ratio)
+
+
+def test_pane_text_readable_on_sections():
+    for theme, colors in palette.PALETTES.items():
+        for key in ("Fg", "FgMuted"):
+            ratio = contrast(colors[key], colors["PaneSection"])
+            assert ratio >= TEXT_MIN, (theme, key, ratio)
+

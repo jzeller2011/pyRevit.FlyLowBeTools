@@ -1,0 +1,10 @@
+title: MatList
+tooltip: >-
+  A panel that stays open beside the model with every material name, for
+  quick copy and paste into a material parameter without opening the
+  Material Browser. Favorites (starred, kept across projects), Used in
+  model (on placed elements only) and Loaded but unused. Click a name to
+  copy it. Shows the material's linked image. v0.1
+author: Aaron McCauley
+engine:
+  persistent: true

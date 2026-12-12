@@ -261,6 +261,13 @@ class TableModel(object):
         self.all_areas = False     # showing every area, across schemes
         self.area_scheme = u""
         self.listed_count = None   # elements the Revit schedule lists
+        # Builder mode (see builder.py): the working view, its filters for
+        # the pane, and saved parameters this model doesn't have.
+        self.builder = None
+        self.rules = []
+        self.sorts = []            # [{"index", "label", "desc", "missing"}]
+        self.missing = []
+        self.category_count = None
         self.itemized = True
         self.groups = []
         self._group_of = []

@@ -23,7 +23,7 @@ from System.Windows.Threading import DispatcherPriority, DispatcherTimer
 from pyrevit import forms, script
 
 from flylow_rename import hints, plan, rules as R, settings as S
-from flylow_ui import theme
+from flylow_ui import theme, window_place
 from rename_dup import APP_NAME, __version__
 
 XAML = os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -92,8 +92,9 @@ def _int(text, default):
 class MainWindow(forms.WPFWindow):
     """Pick items, set options and rules, check the preview, Run."""
 
-    def __init__(self, uiapp, collector, settings, selected_ids):
+    def __init__(self, uiapp, collector, settings, selected_ids, cfg=None):
         forms.WPFWindow.__init__(self, XAML)
+        self.cfg = cfg
         self.logger = script.get_logger()
         theme.load_styles(self)
         theme.apply(self, theme.revit_theme())
@@ -133,6 +134,10 @@ class MainWindow(forms.WPFWindow):
 
         self.loading = False
         self.refresh()
+        if cfg is not None:
+            # Reopen at the last size and spot (UX standards §4).
+            window_place.restore(self, cfg, "window", min_size=(980, 600))
+            self.Closing += self.on_closing
 
     # ----- setup -------------------------------------------------------------
 
@@ -564,6 +569,19 @@ class MainWindow(forms.WPFWindow):
                     self.PreviewGrid.SelectedItems.Add(view_row)
         self.loading = was
         self._show(self.PreviewEmpty, not rows)
+        self._update_note()
+
+    def _update_note(self):
+        """Under the preview: why the selected row is flagged, so the
+        reason never needs a hover (UX standards §2), else how to type
+        a name."""
+        message = u""
+        keys = self._selected_keys() if self.rows else []
+        if len(keys) == 1:
+            row = self._row(keys[0])
+            if row is not None:
+                message = row["message"] or u""
+        self.PreviewNote.Text = hints.preview_note(message)
 
     def _update_summary(self, rows, duplicate):
         counts = plan.summary(rows)
@@ -598,7 +616,7 @@ class MainWindow(forms.WPFWindow):
         if not rows:
             parts = [u"Nothing ticked"]
         elif counts["conflict"] or counts["invalid"]:
-            parts.append(u"fix these to run (hover a row for why)")
+            parts.append(u"fix these to run (click a row to see why)")
         self.SummaryText.Text = u"  ·  ".join(parts)
         self._show(self.FixButton, counts["conflict"] > 0)
         verb = u"Duplicate" if duplicate else u"Rename"
@@ -797,6 +815,7 @@ class MainWindow(forms.WPFWindow):
         """Clicking one preview row shows its group's rules."""
         if self.loading or self.editing:
             return
+        self._update_note()
         keys = self._selected_keys()
         if len(keys) != 1 or not self.groups:
             return
@@ -849,6 +868,9 @@ class MainWindow(forms.WPFWindow):
 
     def on_cancel(self, sender, args):
         self.Close()
+
+    def on_closing(self, sender, args):
+        window_place.remember(self, self.cfg, "window")    # app.py saves
 
     # ----- keyboard hint ------------------------------------------------------
 

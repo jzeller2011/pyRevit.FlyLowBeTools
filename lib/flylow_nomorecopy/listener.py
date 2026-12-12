@@ -231,7 +231,10 @@ class Listener(object):
         failures = revit.apply_rename(doc, target["id"], form.changes())
         if failures:
             from pyrevit import forms
-            forms.alert(u"Some names didn't change.", title=APP_NAME,
+            forms.alert(u"Unable to change some names, so those keep "
+                        u"Revit's name. Rename them in the Project "
+                        u"Browser; the details below say why.",
+                        title=APP_NAME,
                         expanded=u"\n".join(u"{0}: {1}".format(w, why)
                                             for w, why in failures),
                         warn_icon=True)

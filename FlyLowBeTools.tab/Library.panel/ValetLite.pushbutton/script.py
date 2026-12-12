@@ -18,7 +18,7 @@ Nothing is installed. Per-library indexes and thumbnails are cached in
 %APPDATA%\\ValetLite.
 """
 __title__ = "Valet\nLite"
-VERSION = "2.5.0"
+VERSION = "2.5.2"
 __persistentengine__ = True   # the window stays open, so the engine must stay alive
 
 import os
@@ -57,6 +57,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from flylow_ui import palette as house  # noqa: E402  (extension lib/, on every bundle's path)
 from flylow_ui import window_place  # noqa: E402
+from flylow_ui.ask import ask  # noqa: E402
 import valet_model as vm  # noqa: E402
 from valet_folders import (  # noqa: E402
     FolderFilter, format_excluded, lib_key, norm_rel, parse_excluded,
@@ -1470,6 +1471,10 @@ MAIN_XAML = """
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
+      <!-- No blank grid (docs/ux-standards.md section 5): why it's empty and what to do -->
+      <TextBlock x:Name="empty_tb" Margin="24" TextWrapping="Wrap" TextAlignment="Center"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420"
+                 Foreground="{DynamicResource SubFg}" IsHitTestVisible="False" Visibility="Collapsed"/>
 
       <Border Grid.Column="1" Margin="10,0,0,0" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" Padding="10">
         <DockPanel>
@@ -1720,10 +1725,21 @@ class ValetWindow(forms.WPFWindow):
                 if terms and not all(t in it.haystack for t in terms):
                     continue
                 shown.append(it)
-        if len(lists) > 1:
+        if terms:
+            # Whole-word name matches first ("Gate - Fence" before
+            # "Corrugated..."), A to Z within each tier (valet_model.rank_key).
+            shown.sort(key=lambda i: vm.rank_key(terms, i.sort_key))
+        elif len(lists) > 1:
             shown.sort(key=lambda i: i.sort_key)
         self.shown = shown
         self._rebuild_rows(keep_scroll)
+        if shown:
+            self.empty_tb.Visibility = Visibility.Collapsed
+        else:
+            self.empty_tb.Text = vm.empty_text(
+                self.model_mode, total, bool(terms), cat not in (None, ALL_CATS),
+                self.model_doc, self.mode_key)
+            self.empty_tb.Visibility = Visibility.Visible
         if self.model_mode:
             self.filter_status = u"{:,} of {:,} families in {}".format(
                 len(shown), total, self.model_doc or u"this model")
@@ -1839,11 +1855,18 @@ class ValetWindow(forms.WPFWindow):
         args.Handled = True
 
     def _window_keydown(self, sender, args):
-        """Esc anywhere clears the search."""
-        if args.Key == Key.Escape and self.search_tb.Text:
+        """Esc anywhere clears the search; with no search it closes the
+        window (docs/ux-standards.md section 4)."""
+        if args.Key != Key.Escape:
+            return
+        if self.cat_cb.IsDropDownOpen or self.lib_cb.IsDropDownOpen:
+            return   # Esc closes the open list first
+        if self.search_tb.Text:
             self.search_tb.Text = ""
             self.search_tb.Focus()
-            args.Handled = True
+        else:
+            self.Close()
+        args.Handled = True
 
     def search_keydown(self, sender, args):
         if args.Key == Key.Escape:
@@ -2114,11 +2137,11 @@ class ValetWindow(forms.WPFWindow):
     # events: actions ---------------------------------------------------
     def _selection(self):
         if self.selected is None:
-            forms.alert("Pick a family first.")
+            self.set_action_status(u"Pick a family first: click a tile.")
             return None
         types = self._picked_types()
         if self.current_uses_catalog and not types:
-            forms.alert("This family has a type catalog. Pick at least one type.")
+            self.set_action_status(u"This family has a type catalog. Pick at least one type in the list on the right.")
             return None
         return self.selected, types, self.current_uses_catalog
 
@@ -2156,7 +2179,8 @@ class ValetWindow(forms.WPFWindow):
             what = load_family(doc, rec, types, use_cat)
         except Exception as ex:
             self.set_action_status(u"Couldn't load {}".format(rec["name"]))
-            forms.alert(u"Could not load {}:\n{}".format(rec["name"], ex))
+            forms.alert(u"Unable to load {}. Check that the file opens in Revit and isn't from a "
+                        u"newer version.\n\n{}".format(rec["name"], ex), title=u"Valet Lite")
             return
         if not place:
             self.set_action_status(u"Loaded {} ({}) into {}".format(rec["name"], what, doc.Title))
@@ -2203,10 +2227,14 @@ class ValetWindow(forms.WPFWindow):
         except Exception as ex:
             if loaded:
                 self.set_action_status(u"Loaded {}, but can't place it here".format(fam_name))
-                forms.alert(u"{} was loaded, but can't be placed in this view.\n\n{}".format(fam_name, ex))
+                forms.alert(u"{} was loaded, but can't be placed in this view. Open a view where "
+                            u"this category can be placed and try again.\n\n{}".format(fam_name, ex),
+                            title=u"Valet Lite")
             else:
                 self.set_action_status(u"Can't place {} here".format(fam_name))
-                forms.alert(u"{} can't be placed in this view.\n\n{}".format(fam_name, ex))
+                forms.alert(u"{} can't be placed in this view. Open a view where this category "
+                            u"can be placed and try again.\n\n{}".format(fam_name, ex),
+                            title=u"Valet Lite")
 
     def reveal_click(self, sender, args):
         if self.selected is not None and self.selected.rec.get("model"):
@@ -2543,9 +2571,9 @@ class SettingsWindow(forms.WPFWindow):
         if not sel:
             self.status_tb.Text = u"Pick a library first."
             return
-        if not forms.alert(u"Rebuild the index for:\n{}\n\nEvery family gets re-read in the background. "
-                           u"With a large library this takes a while, but you can keep working.".format(sel),
-                           yes=True, no=True):
+        if not ask(u"Rebuild the index for:\n{}\n\nEvery family gets re-read in the background. "
+                   u"With a large library this takes a while, but you can keep working.".format(sel),
+                   u"Rebuild index", u"Don't rebuild", title=u"Valet Lite - Rebuild index"):
             return
         try:
             p = index_file(sel)

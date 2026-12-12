@@ -2,7 +2,7 @@
 
 Rename a duplicate the moment you make it. While NoMoreCopy1 is on, duplicating one view or sheet pops up a small rename box: type the name, press Enter, keep working. "Level 1 Copy 1" never makes it into the model.
 
-Targets Revit 2025, pyRevit 6.4, IronPython 2.7. Version 1.2.0.
+Targets Revit 2025, pyRevit 6.4, IronPython 2.7. Version 1.2.1.
 
 ## Install
 

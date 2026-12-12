@@ -3,6 +3,8 @@ tooltip: >-
   Edit and QA/QC a schedule in an Excel-style grid: add any parameter as a
   column, switch filters off to see what the schedule leaves out, paste
   from Excel, fill down, delete rows, then review and save everything as one
-  Revit undo step. Never changes the schedule's own settings. Works in workshared models: saves what
+  Revit undo step. Never changes the schedule's own settings. Builder mode:
+  QA/QC every element of a category with no schedule, save the setup as a
+  workspace, and make a Revit schedule from it only if you want one. Works in workshared models: saves what
   it can and explains anything it skips.
 author: Aaron McCauley

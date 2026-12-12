@@ -74,15 +74,25 @@ class ViewOptions(object):
               ([(key, param_id, is_type, name)])
     disabled  indexes of schedule filters switched off in the filter pane
     all_areas every area in the model, across schemes (area schedules only)
+    builder   a builder.BuilderState in Builder mode (a working view of a
+              category, not a Revit schedule), else None
+    order     column keys in the order the grid shows them (dragged headers
+              or the pane's move buttons); columns not named follow in
+              their own order. Builder keeps its order in builder.fields.
     """
 
-    def __init__(self, extra=None, disabled=None, all_areas=False):
+    def __init__(self, extra=None, disabled=None, all_areas=False,
+                 builder=None, order=None):
         self.extra = list(extra or [])
         self.disabled = set(disabled or ())
         self.all_areas = bool(all_areas)
+        self.builder = builder
+        self.order = list(order or [])
 
     def copy(self):
-        return ViewOptions(self.extra, self.disabled, self.all_areas)
+        return ViewOptions(self.extra, self.disabled, self.all_areas,
+                           self.builder.copy() if self.builder else None,
+                           self.order)
 
     def extra_keys(self):
         return [e[0] for e in self.extra]
@@ -93,12 +103,16 @@ class ViewOptions(object):
 
     def shows_excluded(self):
         """True when the grid can hold rows the schedule doesn't list."""
+        if self.builder is not None:
+            return False
         return self.all_areas or bool(self.disabled)
 
     def hides_rows_of(self, old):
         """True when moving from `old` to these options can drop rows (a
         filter switched back on, or leaving All areas), so edits on those
         rows would be lost."""
+        if self.builder is not None:
+            return self.builder.stricter_than(old.builder)
         if old.all_areas and not self.all_areas:
             return True
         if self.all_areas:
@@ -108,12 +122,45 @@ class ViewOptions(object):
 
 # Parameter pane groups, in the order the pane shows them (Filters sit
 # between "hidden" and "other").
-GROUP_SCHEDULE = "schedule"   # Parameters (in schedule)
-GROUP_HIDDEN = "hidden"       # Parameters (hidden)
-GROUP_OTHER = "other"         # Parameters (not shown): everything else
+GROUP_SCHEDULE = "schedule"   # In schedule
+GROUP_HIDDEN = "hidden"       # Hidden in schedule
+GROUP_OTHER = "other"         # Not shown: everything else
 
 
-def pane_items(available, columns):
+def display_order(columns, order):
+    """Model column indexes in display order: the keys in `order` first, in
+    that order, then every other column in model order."""
+    rank = dict((key, i) for i, key in enumerate(order or []))
+    big = len(rank)
+    return sorted(range(len(columns)),
+                  key=lambda c: (rank.get(columns[c].key, big), c))
+
+
+def reorder_subset(keys, subset):
+    """`keys` with the members of `subset` put in subset's order, in the
+    places they already held (the pane's move buttons reorder the shown
+    columns among themselves; hidden columns keep their places)."""
+    members = set(subset)
+    queue = list(subset)
+    out = []
+    for key in keys:
+        out.append(queue.pop(0) if key in members and queue else key)
+    return out
+
+
+def move_to(keys, key, target, after=False):
+    """`keys` with `key` moved next to `target`: just before it, or just
+    after it when `after` (a pane field dropped on the lower half of
+    another). Unchanged when either isn't in the list."""
+    if key not in keys or target not in keys or key == target:
+        return list(keys)
+    out = [k for k in keys if k != key]
+    at = out.index(target) + (1 if after else 0)
+    out.insert(at, key)
+    return out
+
+
+def pane_items(available, columns, extra_tag=u"tool only", order=None):
     """Rows of the parameter pane.
 
     available: [{"key", "name", "param_id", "is_type"}] from the schedule's
@@ -138,14 +185,15 @@ def pane_items(available, columns):
         checked = c is not None and bool(columns[c].shown)
         # "tool only" marks a column showing in the grid only, so it goes
         # when the parameter is unticked (the column is kept, hidden).
-        tag = u"tool only" if extra and checked else u""
+        tag = extra_tag if extra and checked else u""
         if is_type:
             tag = (tag + u" · type") if tag else u"type"
         groups[group].append({
             "key": key, "name": name, "tag": tag, "column": c,
             "checked": checked, "group": group})
 
-    for column in columns:
+    for c in display_order(columns, order):
+        column = columns[c]
         if (getattr(column, "virtual", False) or not column.param_id
                 or column.extra or column.key in seen):
             continue
@@ -207,6 +255,14 @@ def yesno_filter_label(f):
         return filter_label(f["name"], f["type"],
                             u"Yes" if value == u"1" else u"No")
     return f["label"]
+
+
+def pane_count(ticked, total, verb):
+    """A side-pane heading's count: '3 of 5 shown', or 'none' when the
+    group is empty (the group then collapses to its heading line)."""
+    if not total:
+        return u"none"
+    return u"{0} of {1} {2}".format(ticked, total, verb)
 
 
 def matches(item, needle):

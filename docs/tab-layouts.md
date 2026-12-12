@@ -1,4 +1,4 @@
-# Tab Layouts (v0.1)
+# Tab Layouts (v0.1.1)
 
 **Tabs panel → Tab Layouts → Save Layout / Load Layout.** Save the view tabs open in a project as a named layout, with how they're tiled and any floating windows, and open them again later. Revit's own *Tile Views* and *Tab Views* only tile everything or nothing; this puts each view back in its own tab group.
 

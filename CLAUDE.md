@@ -13,7 +13,19 @@ Full standard: [docs/ui-standards.md](docs/ui-standards.md). It applies to every
 - **Keyboard hints:** any tool with keyboard shortcuts shows a context hint bottom-left plus a "?" listing every shortcut (see docs/ui-standards.md §5).
 - **Tagline:** small magenta text "Fly Low, Be Cool" in the bottom-right corner of every main window (not dialogs). Uses the `Tagline` brush.
 
-When work touches an existing tool that doesn't meet these rules yet, bring it in line as part of that work (and list any gap left over in docs/ui-standards.md).
+## UX rules: apply to every tool
+
+Full standard: [docs/ux-standards.md](docs/ux-standards.md) (how tools behave, checked against NN/g, Microsoft and Autodesk guidance). Follow it on every build and check it on every change. The non-negotiables:
+
+- **Revit's words:** call Revit things by Revit's names, and never reuse a Revit word (view, schedule, filter) for something else.
+- **Nothing hidden:** every action works with a visible single click. Double-click, right-click, hover and shortcuts are only extras.
+- **Honest boxes:** a search box only filters and says so; creating something is a visible button or row.
+- **Grid habits:** click a header to sort, a column menu as well as drag, visible signs when filters or hidden columns are on, layout remembered per user.
+- **Windows:** Esc closes, Enter runs the default, Close (not Cancel) on windows that stay open beside Revit.
+- **Feedback:** status after each action, progress for long runs, and no blank grids (say why it's empty and what to do).
+- **Mistakes:** each write is one Revit undo step; confirm only big or permanent actions, with buttons that name the outcome; errors say what, where and how to fix.
+
+When work touches an existing tool that doesn't meet these rules yet, bring it in line as part of that work (and list any gap left over in docs/ui-standards.md or docs/ux-standards.md).
 
 ## Workflow
 

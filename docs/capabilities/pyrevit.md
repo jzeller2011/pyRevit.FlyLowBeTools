@@ -56,6 +56,7 @@ How pyRevit loads and runs our tools. We use pyRevit 6.4 with Revit 2025; the do
 | --- | --- | --- | --- |
 | A window left open while Revit is used must make model changes through a Revit `ExternalEvent`, not directly. | Inferred | Revit API rule for modeless dialogs; pyRevit's docs don't cover it. Valet Lite does this and Aaron confirmed it works in Revit (v2.2.0, 2026-10-21). | 2026-11-30 |
 | UI must be created on Revit's main (STA) thread. | Verified | [pyRevit: Architecture](https://docs.pyrevitlabs.io/latest/architecture/) (Official) | 2026-11-30 |
+| `forms.alert(msg, options=[...])` shows each option as a command link (no OK/Yes/No buttons) and returns the chosen option's text, or None if closed. Schedule Master uses it so questions name their outcome. | Verified | [pyRevit source, forms `alert`](https://github.com/pyrevitlabs/pyRevit/blob/master/pyrevitlib/pyrevit/forms/_ipy.py) (Official source, master branch) | 2026-12-10 |
 
 ## 7. Changing a button at runtime and background work
 

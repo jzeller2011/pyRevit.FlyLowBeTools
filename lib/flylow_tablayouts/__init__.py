@@ -11,6 +11,6 @@ AvalonDock docking library that Revit's own window is built on. That is
 unsupported by Autodesk, so every step of it falls back to Revit's own
 Tile Views command when it fails (see docs/tab-layouts.md).
 """
-__version__ = "0.1"
+__version__ = "0.1.1"
 APP_NAME = u"Tab Layouts"
 CONFIG_SECTION = "TabLayouts"

@@ -2,7 +2,7 @@
 
 A pyRevit family browser. It shows your office family libraries as a thumbnail grid you can search, then loads only the types you pick: you can load them, load and place them, or drag them straight into a view.
 
-Targets Revit 2025, pyRevit 6.4, IronPython 2.7. Version 2.5.0. It's a script plus two small helper modules, with nothing to install.
+Targets Revit 2025, pyRevit 6.4, IronPython 2.7. Version 2.5.2. It's a script plus two small helper modules, with nothing to install.
 
 ## Install
 
@@ -19,8 +19,10 @@ Then click pyRevit → **Reload**.
 ## Use
 
 - **Search** matches every word you type against the family name, Revit category, folder path, OmniClass number and type names. For example, `door 36` finds door families with a 36" type.
+  - **Results are ranked** by how well the name matches: names that start with the word first (`Gate - Fence`), then the whole word anywhere (`Covrit-Gate`), then the start of a word (`Gateway Arch`), then inside a word (`Corrugated...`), then families that matched only on category, folder, OmniClass or a type name. A to Z within each group. With several words, the best match on all of them comes first.
   - **Just start typing** while Valet Lite is the active window: the keys go to the search box from anywhere in the window (the tile grid, the types list, a dropdown). Typing inside another text box stays there.
-  - **Esc** clears the search, wherever the focus is.
+  - **Esc** clears the search, wherever the focus is. With no search, Esc closes the window.
+  - When no tiles show, the tile area says why (no matches, a category filter, or no families yet) and what to do.
   - **Enter** runs Load + Place on the selected family.
   - **/** switches between your libraries and **This model** (below), keeping what you've typed. You can pick another key in Settings.
   - The bottom-left of the status bar shows the keys for the current mode; hover the **?** beside it for the full list.

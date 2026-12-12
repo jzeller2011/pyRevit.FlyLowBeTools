@@ -2,7 +2,9 @@
 # pyRevit sorts panels alphabetically. Add every new panel here.
 layout:
   - FlyLow
+  - Modify
   - Library
+  - Materials
   - Schedules
   - Views
   - Areas

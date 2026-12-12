@@ -159,13 +159,18 @@ def test_summary_lines():
 
 def test_summary_without_changes_has_no_undo_line():
     lines = H.summary([(u"Rooms", {"status": "failed", "reason": u"x"})])
-    assert lines == [u"Rooms: didn't work (x)."]
+    assert lines == [u"Rooms: unable to copy (x)."]
 
 
 def test_problems_text_asks_to_continue_only_when_something_can_run():
     text = H.problems_text([(u"Spaces", u"no Unit Type parameter")], 2)
     assert text.endswith(u"Copy to the other 2 targets anyway?")
     assert u"anyway" not in H.problems_text([(u"Spaces", u"x")], 0)
+
+
+def test_copy_others_label_names_the_outcome():
+    assert H.copy_others_label(1) == u"Copy to 1 target"
+    assert H.copy_others_label(3) == u"Copy to 3 targets"
 
 
 def test_source_text():

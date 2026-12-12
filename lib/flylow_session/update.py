@@ -65,8 +65,9 @@ def skipped_message(reason):
 
 
 def failed_message(error):
-    return (u"Couldn't check GitHub for updates ({0}). Check the network "
-            u"connection.\n\nReloading without updating.".format(error))
+    return (u"Unable to check GitHub for updates ({0}). Check the network "
+            u"connection, then click Update & Reload again.\n\nReloading "
+            u"without updating.".format(error))
 
 
 def short(sha):

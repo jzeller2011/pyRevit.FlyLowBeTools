@@ -1,4 +1,4 @@
-# ColorSchemeCopy (v0.1)
+# ColorSchemeCopy (v0.1.1)
 
 **Areas panel → ColorSchemeCopy.** Copies a colour scheme from one area scheme, Rooms or Spaces to any number of others, which Revit's Edit Color Scheme dialog can't do. Personal-use version: whole numbers are kept for versions that are ready to share.
 

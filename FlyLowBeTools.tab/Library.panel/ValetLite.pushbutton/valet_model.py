@@ -8,6 +8,7 @@ work.
 - Revit busy (editing a group): when a queued action is too old to run.
 - Type labels with how many of each type are placed.
 - The keyboard hint line and the "?" shortcut list (docs/ui-standards.md §5).
+- Search ranking: whole-word name matches before part-word ones.
 """
 
 MODE_KEY = u"/"
@@ -101,7 +102,7 @@ def shortcuts(key=MODE_KEY):
     return (
         (u"Just type", u"search, from anywhere in the window"),
         (key, u"switch between your libraries and this model (keeps the search; change the key in Settings)"),
-        (u"Esc", u"clear the search"),
+        (u"Esc", u"clear the search, or close the window when it's empty"),
         (u"Enter", u"place the picked type (library families load first)"),
         (u"Double-click a tile", u"same as Enter"),
         (u"Ctrl or Shift + click", u"pick several types"),
@@ -112,9 +113,28 @@ SHORTCUTS = shortcuts()
 
 _HINTS = {
     "library": u"Type to search  ·  {k} this model  ·  Enter load + place  ·  Esc clear",
-    "model": u"Type to search  ·  {k} back to libraries  ·  Enter place",
+    "model": u"Type to search  ·  {k} back to libraries  ·  Enter place  ·  Esc close",
     "model_search": u"Enter place  ·  {k} back to libraries  ·  Esc clear",
 }
+
+
+def empty_text(model_mode, total, searching, filtered_by_category, model_name=None,
+               key=MODE_KEY):
+    """What the empty tile area says (UX standards §5: say why it's empty
+    and what to do). total: families before search and category filters."""
+    if total and (searching or filtered_by_category):
+        what = []
+        if searching:
+            what.append(u"clear the search (Esc)")
+        if filtered_by_category:
+            what.append(u"pick All categories")
+        return u"No families match. Try other words, or " + u" or ".join(what) + u"."
+    if model_mode:
+        return (u"No loadable families in {0}. Press {1} to go back to your "
+                u"libraries.").format(model_name or u"this model", key or MODE_KEY)
+    return (u"No families here yet. If the libraries are still being read, "
+            u"families appear as they're found. Otherwise add a library "
+            u"folder in Settings...")
 
 
 def hint(context, key=MODE_KEY):
@@ -126,3 +146,54 @@ def hint(context, key=MODE_KEY):
 def shortcut_list(key=MODE_KEY):
     """Every shortcut, one per line, for the "?" tooltip."""
     return u"\n".join(u"{0}: {1}".format(k, v) for k, v in shortcuts(key))
+
+
+# ---------------------------------------------------------------------------
+# Search ranking: whole-word name matches before part-word ones
+# ---------------------------------------------------------------------------
+# Tiers for one search word against a family name (lower comes first):
+#   1 the name starts with the word        "Gate - Fence"
+#   2 the whole word, anywhere             "Covrit-Gate"
+#   3 the start of a word                  "Gateway Arch"
+#   4 anywhere inside a word               "Corrugated Panel"
+#   5 not in the name (it matched the category, folder, OmniClass or a type)
+# Letters and digits make up words; anything else (space, - _ . ( ) etc.)
+# is a boundary.
+NOT_IN_NAME = 5
+
+
+def _is_word_char(ch):
+    return ch.isalnum()
+
+
+def word_tier(word, name):
+    """The best tier (1 to 5, see above) for one lowercase search word in a
+    lowercase family name."""
+    if not word:
+        return NOT_IN_NAME
+    best = NOT_IN_NAME
+    n = len(word)
+    i = name.find(word)
+    while i != -1:
+        starts = i == 0 or not _is_word_char(name[i - 1])
+        end = i + n
+        ends = end >= len(name) or not _is_word_char(name[end])
+        if starts and ends:
+            tier = 1 if i == 0 else 2
+        elif starts:
+            tier = 3
+        else:
+            tier = 4
+        if tier < best:
+            best = tier
+            if best == 1:
+                break
+        i = name.find(word, i + 1)
+    return best
+
+
+def rank_key(words, name):
+    """Sort key for a family that matched every search word: the sum of
+    each word's tier, then the name A to Z. words and name in lowercase.
+    With one word this is exactly tier, then A to Z."""
+    return (sum(word_tier(w, name) for w in words), name)

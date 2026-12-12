@@ -74,6 +74,12 @@ def test_schedule_master_publishes_and_clears_the_slot():
     assert u"_publish(None)" in src
 
 
+def test_matlist_uses_the_slot():
+    src = _read("lib", "flylow_matlist", "app.py")
+    assert u'APPDOMAIN_KEY = "{0}"'.format(fs.MATLIST_SLOT) in src
+    assert u"MatList" in [name for name, _ in fs.WINDOWS]
+
+
 # ----- ribbon layout ------------------------------------------------------
 
 def _layout():

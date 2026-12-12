@@ -58,7 +58,7 @@ def _report(result, mode):
             lines.append(u"Swapped {0} to the new type.".format(
                 _plural(result.swapped, u"placed group")))
     if result.failures:
-        lines.append(u"{0} didn't work; see details.".format(
+        lines.append(u"Unable to do {0}; the details below say why.".format(
             _plural(len(result.failures), u"item")))
     lines.append(u"Ctrl+Z undoes the whole batch.")
     details = [u"{0}: {1}".format(what, why) for what, why in result.failures]
@@ -92,8 +92,12 @@ def launch(uiapp):
 
     from rename_dup.ui.main_window import MainWindow
     window = MainWindow(uiapp, collector, settings,
-                        collector.ids_from_selection(uidoc))
+                        collector.ids_from_selection(uidoc), cfg)
     window.ShowDialog()
+    try:
+        script.save_config()      # the window's size and spot
+    except Exception:
+        pass
     if not window.confirmed:
         return
     _save_settings(cfg, window.settings)
@@ -102,7 +106,9 @@ def launch(uiapp):
                              window.settings)
     except Exception:
         script.get_logger().error(traceback.format_exc())
-        forms.alert(u"Something went wrong; nothing was changed.",
+        forms.alert(u"There was a problem making the changes, so nothing "
+                    u"was changed. Try again; the details show where it "
+                    u"stopped.",
                     title=APP_NAME, expanded=traceback.format_exc(),
                     warn_icon=True)
         return

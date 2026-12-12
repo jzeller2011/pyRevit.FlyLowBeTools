@@ -4,7 +4,7 @@ Duplicate and rename Project Browser items in one window. Tick the views, sheets
 
 The usual job takes three steps: select items in the Project Browser, open Rename&Dup, type a suffix, then click Duplicate. The window remembers your last settings, so a repeat job is open and click.
 
-Targets Revit 2025, pyRevit 6.4, IronPython 2.7. Version 1.2.2.
+Targets Revit 2025, pyRevit 6.4, IronPython 2.7. Version 1.2.3.
 
 ## Install
 
@@ -54,7 +54,7 @@ After pulling an update, click pyRevit → **Reload**.
    - **Group types:** model and detail group types.
    - **Attached & nested:** attached detail groups, and nested groups when they're copied too. By default they get the same suffix as the group type; untick that to give them their own rules.
 5. **Give some rows different rules (rule groups).** See [Rule groups and typed names](#rule-groups-and-typed-names).
-6. **Check the preview.** Rows are coloured by status; hover over a row to see why. **Duplicate** (or **Rename**) stays greyed out until nothing is invalid or clashing. **Fix name clashes** adds (2), (3) ... to clashing names.
+6. **Check the preview.** Rows are coloured by status; click a row and the line under the preview says why (hovering shows it too). **Duplicate** (or **Rename**) stays greyed out until nothing is invalid or clashing. **Fix name clashes** adds (2), (3) ... to clashing names.
 7. **Run.** The window closes, the changes are made, and a summary lists anything that didn't work. **Ctrl+Z** undoes the whole batch.
 
 ## Rename rules
@@ -90,7 +90,7 @@ A token with no value for an item (a drafting view has no level) or a misspelled
 
 For example, three copies with prefix `OPT {#} ` and Letters give OPT A, OPT B, OPT C, all from one rule set. The counter is shared by every rule group.
 
-**Regular expressions.** Click **Advanced** and tick **Find uses regular expressions**. Use `\1`, `\2` in Replace for captured groups. An invalid pattern marks the rows *Invalid*, and hovering over a row shows the error.
+**Regular expressions.** Click **Advanced** and tick **Find uses regular expressions**. Use `\1`, `\2` in Replace for captured groups. An invalid pattern marks the rows *Invalid*, and clicking the row shows the error under the preview.
 
 ### Sheet numbers
 
@@ -134,7 +134,7 @@ Most jobs need only one rule set: use the counter to tell copies apart. When som
 - Each rule group has its own rules on every tab. Views copied with a sheet, and attached and nested groups, follow their parent's rule group unless you put them in one themselves.
 - **Main** is remembered between sessions; extra rule groups and typed names last until the window closes.
 
-**Typed names.** For a one-off, double-click a name in the preview's **New** column and type over it. The name is still checked for invalid characters and clashes, the Rule group column shows *Typed*, and the name stays even if you change the rules. Clear it (or type the rules' name back) to return to the rules. Sheets can't be typed; put them in a rule group instead.
+**Typed names.** For a one-off, click a selected row's name in the preview's **New** column (or double-click it, or press F2) and type over it. The name is still checked for invalid characters and clashes, the Rule group column shows *Typed*, and the name stays even if you change the rules. Clear it (or type the rules' name back) to return to the rules. Sheets can't be typed; put them in a rule group instead.
 
 ## Checks
 
@@ -158,10 +158,12 @@ The hint bottom-left says what the keys do where you are; hover the **?** beside
 | Space | tick or untick the selected items |
 | Ctrl or Shift + click | select several rows |
 | Up / Down in Copies of each | add or take away one copy |
-| Double-click or F2 | type a name in the preview's New column |
+| Click a selected row's New name, double-click or F2 | type a name in the preview's New column |
 | Enter / Esc | keep / cancel the typed name |
 | Esc | close the window |
 | Ctrl+Z in Revit | undo the whole batch afterwards |
+
+The window reopens at the size and spot where you last closed it (centred if that monitor is gone).
 
 ## How it runs
 

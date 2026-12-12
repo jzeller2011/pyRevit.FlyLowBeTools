@@ -15,6 +15,7 @@ What each program we build tools around is **documented** to do, written down on
 | Revit colour schemes (ColorFillScheme, entries, SetEntries) | [revit-color-schemes.md](revit-color-schemes.md) |
 | Revit view windows (tabs, tiling, floating views, AvalonDock) | [revit-view-windows.md](revit-view-windows.md) |
 | Revit sheets, Sheet List schedules and PDF export | [revit-sheets-pdf.md](revit-sheets-pdf.md) |
+| Revit alignment (native align, extents in a view, moving viewports, pinned and hosted elements) | [revit-alignment.md](revit-alignment.md) |
 
 ## The rule
 

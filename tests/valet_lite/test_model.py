@@ -2,7 +2,7 @@
 """This-model mode: "/" prefix, type labels, Esc, keyboard hints."""
 from valet_model import (
     ACTION_MAX_AGE_S, BUSY_TEXT, SHORTCUTS, check_mode_key, clean_mode_key,
-    family_summary, hint, is_mode_key,
+    empty_text, family_summary, hint, is_mode_key,
     is_model_path, is_stale, model_path, placed_text, shortcut_list,
     type_label, unique_id_of,
 )
@@ -73,3 +73,12 @@ def test_hints_and_shortcut_list():
     assert len(text.splitlines()) == len(SHORTCUTS)
     for key, _ in SHORTCUTS:
         assert key in text
+
+
+def test_empty_text_says_why_and_what_to_do():
+    text = empty_text(False, 10, True, False)
+    assert u"No families match" in text and u"Esc" in text
+    assert u"All categories" in empty_text(False, 10, False, True)
+    assert u"Settings" in empty_text(False, 0, False, False)
+    model = empty_text(True, 0, False, False, u"Tower.rvt", u";")
+    assert u"Tower.rvt" in model and u";" in model

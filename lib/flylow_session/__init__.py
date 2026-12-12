@@ -3,25 +3,27 @@
 
 A reload clears pyRevit's script engines, so a FlyLowBeTools window that
 stays open across it (Valet Lite, Schedule Master) is left with dead
-handlers, and Schedule Master would lose unsaved edits. Those tools put
+handlers (MatList too), and Schedule Master would lose unsaved edits. Those tools put
 their open window in an AppDomain slot; Reload checks the slots and waits
 until the windows are closed.
 
 Pure Python apart from the default AppDomain lookup, so pytest runs it.
 """
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 
 APP_NAME = "Update & Reload"
 
 VALET_LITE_SLOT = "ValetLite.MainWindow"
 SCHEDULE_MASTER_SLOT = "FlyLowBeTools.ScheduleMaster.MainWindow"
+MATLIST_SLOT = "FlyLowBeTools.MatList.window"   # flylow_matlist.app
 
 # Modeless windows that must be closed before a reload, in display order.
 # Modal windows (Rename&Dup, NoMoreCopy1's box) block the ribbon anyway.
 WINDOWS = (
     ("Valet Lite", VALET_LITE_SLOT),
     ("Schedule Master", SCHEDULE_MASTER_SLOT),
+    ("MatList", MATLIST_SLOT),
 )
 
 

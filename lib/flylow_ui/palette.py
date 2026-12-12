@@ -46,6 +46,9 @@ PALETTES = {
         "StateSkipped": "#4A2F1C", "StateLeft": "#1F3D3A",
         "StateDeleted": "#3D2A30",
         "InvalidBorder": "#E5534B",
+        "PaneSection": "#27292D", "EdgeSchedule": "#4C8DD6",
+        "EdgeHidden": "#7C8FA6", "EdgeFilters": "#D9A23A",
+        "EdgeOther": "#6E737B",
         "Tagline": MAGENTA["dark"],
     },
     "light": {
@@ -63,9 +66,19 @@ PALETTES = {
         "StateSkipped": "#FBE6D6", "StateLeft": "#DCF0EC",
         "StateDeleted": "#F4E3E8",
         "InvalidBorder": "#D1242F",
+        "PaneSection": "#F5F6F7", "EdgeSchedule": "#2F6FB5",
+        "EdgeHidden": "#5F7389", "EdgeFilters": "#B07A12",
+        "EdgeOther": "#848A92",
         "Tagline": MAGENTA["light"],
     },
 }
+
+# Side-pane sections (Schedule Master): each section is a PaneSection panel
+# with a thin left edge that names it at a glance. Edges are wayfinding only,
+# never a state: blue = in the schedule, slate = hidden in the schedule,
+# amber = filters, gray = everything else. Each edge keeps 3:1 against
+# PaneSection (WCAG 2.1 SC 1.4.11).
+PANE_EDGES = ("EdgeSchedule", "EdgeHidden", "EdgeFilters", "EdgeOther")
 
 # What each state colour means. Every tool uses the same meaning, so a
 # colour never means two things across the toolbar.

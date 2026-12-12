@@ -2,7 +2,7 @@
 
 Get the latest FlyLowBeTools from GitHub and make it live, without leaving Revit. It's the first button on the tab, on the **FlyLow** panel, in `FlyLowBeTools.tab/FlyLow.panel/Reload.pushbutton`.
 
-Targets Revit 2025, pyRevit 6.4, IronPython 2.7. Version 1.2.0.
+Targets Revit 2025, pyRevit 6.4, IronPython 2.7. Version 1.2.1.
 
 ## Use
 
@@ -44,7 +44,7 @@ It only ever moves the install folder forward to GitHub's version. It leaves the
 
 ## Open windows
 
-A reload clears the code behind any FlyLowBeTools window that stays open, so the window would stop responding, and Schedule Master would lose unsaved edits. If **Valet Lite** or **Schedule Master** is open, the button says so and does nothing (no update either). Close them (save Schedule Master's edits first) and click again.
+A reload clears the code behind any FlyLowBeTools window that stays open, so the window would stop responding, and Schedule Master would lose unsaved edits. If **Valet Lite**, **Schedule Master** or **MatList** is open, the button says so and does nothing (no update either). Close them (save Schedule Master's edits first) and click again.
 
 pyRevit's own Reload button doesn't make this check, so prefer this one while those windows are open.
 
@@ -55,7 +55,7 @@ pyRevit's own Reload button doesn't make this check, so prefer this one while th
 - Git work (IronPython): `lib/flylow_session/gitsync.py`. Finds the repo with `Repository.Discover` from the button's folder, fetches with `pyrevit.coreutils.git.git_fetch`, compares with `CalculateHistoryDivergence`, checks for edited tracked files with `RetrieveStatus` (untracked files ignored), and fast-forwards with a hard reset to the tracking branch only when `decide()` says it's safe. pyRevit's `git_pull` isn't used, because its merge behaviour isn't documented.
 - Update dot: `lib/flylow_session/watcher.py` (IronPython) starts from `startup.py` in its own `try` block. A background thread calls `gitsync.behind_by()` (fetch and count only) and hands the count to a Revit `ExternalEvent`, which finds the button on the FlyLowBeTools tab (`ribbon.get_current_ui()`, never pyRevit's own Reload) and swaps the icon and tooltip. What to show is pure Python in `lib/flylow_session/updatecheck.py`. Each load's watcher puts a stop action in the AppDomain slot `FlyLowBeTools.UpdateReload.stop_watcher`; `startup.py` and the button call `watcher.stop_previous()` so an old watcher never outlives a reload and two fetches never overlap.
 - Debug lines (pyRevit → Settings → Logging → debug) show `Update: <folder> ahead=… behind=… dirty=…`, and for the dot `Update check: <folder> behind=…` and `Update check: showing behind=…`.
-- Open-window check: `lib/flylow_session/__init__.py`. A tool with a modeless window that should block a reload puts the window in an AppDomain slot while it's open, clears the slot when it closes, and adds the slot to `flylow_session.WINDOWS`. Valet Lite uses `ValetLite.MainWindow`; Schedule Master uses `FlyLowBeTools.ScheduleMaster.MainWindow`.
+- Open-window check: `lib/flylow_session/__init__.py`. A tool with a modeless window that should block a reload puts the window in an AppDomain slot while it's open, clears the slot when it closes, and adds the slot to `flylow_session.WINDOWS`. Valet Lite uses `ValetLite.MainWindow`; Schedule Master uses `FlyLowBeTools.ScheduleMaster.MainWindow`; MatList uses `FlyLowBeTools.MatList.window`.
 - Panel order: `FlyLowBeTools.tab/bundle.yaml` lists the panels left to right. Add every new panel there (a test checks it).
 - Icon: `python3 dev/make_reload_icon.py` redraws `icon.png`, `icon.dark.png` and the dot versions `update.png`, `update.dark.png`.
 - Tests: `tests/reload/`.

@@ -42,7 +42,7 @@ def target_line(label, result):
     status = result["status"]
     if status in ("skipped", "failed"):
         return u"{0}: {1} ({2}).".format(
-            label, u"skipped" if status == "skipped" else u"didn't work",
+            label, u"skipped" if status == "skipped" else u"unable to copy",
             result.get("reason") or u"see details")
     parts = []
     for key, word in (("added", u"added"), ("updated", u"recoloured"),
@@ -88,3 +88,13 @@ def problems_text(problems, runnable):
         lines.append(u"Copy to the other {0} anyway?".format(
             plural(runnable, u"target")))
     return u"\n".join(lines)
+
+
+def copy_others_label(runnable):
+    """Button that goes ahead with the targets that can be done."""
+    return u"Copy to {0}".format(plural(runnable, u"target"))
+
+
+UNEXPECTED = (u"There was a problem copying the scheme, so nothing was "
+              u"changed. Try again; the details below show where it "
+              u"stopped.")

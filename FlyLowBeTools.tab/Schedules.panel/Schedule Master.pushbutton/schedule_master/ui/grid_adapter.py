@@ -16,8 +16,9 @@ from System.Data import DataTable
 from System.Windows import FrameworkElement, Setter, Style, Thickness, Trigger
 from System.Windows import (
     DataTrigger, DynamicResourceExtension, EventSetter, FontStyles,
-    TextDecorations, Visibility,
+    FontWeights, TextDecorations, Visibility,
 )
+from System.Windows.Documents import Run, TextElement
 from System.Windows.Controls import (
     ComboBox, Control, DataGridCell, DataGridLength, DataGridTemplateColumn,
     DataGridTextColumn, TextBlock, ToolTipEventHandler,
@@ -26,7 +27,7 @@ from System.Windows.Data import Binding, BindingMode, UpdateSourceTrigger
 from System.Windows.Markup import XamlReader
 from System.Windows.Media import VisualTreeHelper
 
-from schedule_master import config
+from schedule_master import config, qa
 from schedule_master import table_model as TM
 
 _NS = (u'xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" '
@@ -183,8 +184,9 @@ class GridAdapter(object):
         style.Triggers.Add(trigger)
         return style
 
-    def build(self, model):
-        """Create the DataTable and grid columns for a model."""
+    def build(self, model, order=None):
+        """Create the DataTable and grid columns for a model. `order`:
+        column keys in display order (qa.display_order)."""
         self.model = model
         table = DataTable()
         table.Columns.Add("_r", clr.GetClrType(Int32))
@@ -235,6 +237,28 @@ class GridAdapter(object):
         grid.RowHeaderWidth = 34 if grouped else 18
         self.table = table
         grid.ItemsSource = table.DefaultView
+        self.apply_order(order)
+
+    def apply_order(self, order):
+        """Show the columns in the order of `order` (column keys); columns
+        not named follow in model order. Model indexes never change, only
+        where each column sits on screen."""
+        if self.model is None:
+            return
+        by_index = dict((self.column_index(col), col)
+                        for col in self.grid.Columns)
+        for position, c in enumerate(qa.display_order(self.model.columns,
+                                                      order)):
+            column = by_index.get(c)
+            if column is not None and column.DisplayIndex != position:
+                column.DisplayIndex = position
+
+    def refresh_header(self, c):
+        """Redraw model column c's header (after it joins or leaves the
+        workspace's columns)."""
+        for grid_column in self.grid.Columns:
+            if self.column_index(grid_column) == c:
+                grid_column.Header = self._header(self.model.columns[c])
 
     def _make_column(self, model, c):
         """A grid column whose editor matches Revit's schedule: a dropdown
@@ -263,22 +287,36 @@ class GridAdapter(object):
     @staticmethod
     def _header(column):
         """Column header. Columns that aren't in the Revit schedule are in
-        italics, with a tooltip saying so."""
+        italics, with a tooltip saying so. Type parameters carry a small
+        bold TYPE badge in the muted text colour (no new hue: every colour
+        already means something): editing one changes every instance of
+        that type."""
         block = TextBlock()
-        block.Text = column.heading
-        tip = None
+        block.Inlines.Add(Run(column.heading))
+        tips = []
         if column.virtual:
-            tip = column.lock_reason
+            tips.append(column.lock_reason)
             block.FontStyle = FontStyles.Italic
         elif column.extra:
-            tip = (u"Added in Schedule Master only. It is never added to "
-                   u"the Revit schedule.")
+            tips.append(u"Added in Schedule Master only. It is never added "
+                        u"to the Revit schedule.")
             block.FontStyle = FontStyles.Italic
         elif column.hidden_field:
-            tip = u"A hidden field of the Revit schedule."
+            tips.append(u"A hidden field of the Revit schedule.")
             block.FontStyle = FontStyles.Italic
-        if tip:
-            block.ToolTip = tip
+        if column.is_type and not column.virtual:
+            badge = Run(u"  TYPE")
+            badge.FontSize = 9
+            badge.FontStyle = FontStyles.Normal
+            badge.FontWeight = FontWeights.SemiBold
+            badge.SetResourceReference(TextElement.ForegroundProperty,
+                                       "FgMuted")
+            block.Inlines.Add(badge)
+            tips.append(u"Type parameter: editing it changes every instance "
+                        u"of that type in the model, not just this row.")
+        tips = [t for t in tips if t]
+        if tips:
+            block.ToolTip = u"\n".join(tips)
         return block
 
     def set_column_shown(self, c, shown):

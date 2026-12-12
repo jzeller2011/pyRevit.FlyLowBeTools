@@ -11,6 +11,7 @@ from Autodesk.Revit.DB import ElementId, TransactionGroup
 from pyrevit import forms, script
 
 from flylow_colorscheme import APP_NAME, hints, revit as R
+from flylow_ui.ask import ask
 
 
 def _alert(text, warn=False, details=None):
@@ -76,8 +77,9 @@ def launch(uiapp):
         if not jobs:
             _alert(u"Nothing copied.\n\n" + text, True)
             return
-        if not forms.alert(text, title=APP_NAME, yes=True, no=True,
-                           warn_icon=True):
+        if not ask(text, hints.copy_others_label(len(jobs)),
+                   u"Don't copy", title=APP_NAME + u" - Some targets",
+                   warn=True):
             return
 
     group = TransactionGroup(doc, u"{0}: copy “{1}”".format(
@@ -92,8 +94,7 @@ def launch(uiapp):
     except Exception:
         group.RollBack()
         script.get_logger().error(traceback.format_exc())
-        _alert(u"Something went wrong; nothing was changed.", True,
-               traceback.format_exc())
+        _alert(hints.UNEXPECTED, True, traceback.format_exc())
         return
     if any(r["status"] in ("created", "updated") for _, r in results):
         group.Assimilate()

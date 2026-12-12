@@ -5,15 +5,18 @@ In-house pyRevit tools for Revit 2025 (pyRevit 6.4, IronPython 2.7), packaged as
 | Tool | Panel | What it does | Docs |
 | --- | --- | --- | --- |
 | Update & Reload (v1.1.0) | FlyLow | Pull the latest FlyLowBeTools from GitHub and reload pyRevit in one click (Shift+click: reload only), once Valet Lite and Schedule Master are closed | [docs/reload.md](docs/reload.md) |
+| Super Align (v0.2) | Modify | A small palette in Revit's bottom-left corner that lines up whatever is selected (tags, text, detail items, families, walls, viewports on sheets) by the edges you see, also in rotated views: Left, Center, Right, Top, Middle, Bottom to the selection, a key object or a picked line, with pinned elements staying put as the anchor; plus distribute with equal gaps | [docs/super-align.md](docs/super-align.md) |
 | Valet Lite (v2.2.0) | Library | Family browser: search office libraries with thumbnails, load only the types you need, place them or drag them into a view | [docs/valet-lite.md](docs/valet-lite.md) |
-| Schedule Master (v3.2.0) | Schedules | Edit and QA/QC a schedule in an Excel-style grid: add any parameter as a column, switch filters off to see what it leaves out, edit every area across schemes, then save as one reviewed Revit undo step without touching the schedule itself | [docs/schedule-master.md](docs/schedule-master.md) |
+| MatList (v0.1) | Materials | A panel that stays open with every material name (Favorites, Used in model, Loaded but unused) and its image: click a name to copy it into a material parameter | [docs/matlist.md](docs/matlist.md) |
+| Schedule Master (v3.6.1) | Schedules | Edit and QA/QC a schedule in an Excel-style grid: add any parameter as a column, switch filters off to see what it leaves out, edit every area across schemes, or build a working view of any category without a schedule (Builder), then save as one reviewed Revit undo step without touching the schedule itself | [docs/schedule-master.md](docs/schedule-master.md) |
 | Rename&Dup (v1.2.2) | Views | Duplicate and rename views, sheets, legends, schedules and model and detail group types in one window: prefix, suffix, find and replace, or a full rename with tokens and a counter, with a live clash-checked preview | [docs/rename-dup.md](docs/rename-dup.md) |
 | NoMoreCopy1 (v1.2.0) | Views | Toggle: duplicate one view or sheet and a rename box pops up (a sheet's views too), so "Copy 1" names never stick | [docs/no-more-copy1.md](docs/no-more-copy1.md) |
-| Area Boundaries (v1.2.1) | Areas | Click inside spaces (or do every space in the view) to place closed area boundary lines and tagged areas from walls, on the face or centerline your rules pick for exterior and interior walls | [docs/area-boundaries.md](docs/area-boundaries.md) |
 | ColorSchemeCopy (v0.1) | Areas | Copy a colour scheme to other area schemes, Rooms or Spaces (title, Color By parameter and every entry, used or not), with Replace or Merge | [docs/color-scheme-copy.md](docs/color-scheme-copy.md) |
 | Tab Layouts (v0.1) | Tabs | Save the open view tabs as a named layout (tab groups, floating windows, zoom) and open it again later, closing or keeping the tabs you have open | [docs/tab-layouts.md](docs/tab-layouts.md) |
 | Standards Manual (v0.4) | Standards | Browse and search the firm standards and project manual (Word or PDF files) in a window beside Revit, headings, numbering and pictures included | [docs/standards-manual.md](docs/standards-manual.md) |
 | Print Set (v0.6) | Sheets | Print an issuance (one PDF per sheet, in its own folder) and keep master "current set" PDFs up to date with the newest print of every sheet, in Sheet List schedule order | [docs/print-set.md](docs/print-set.md) |
+
+Retired: **Area Boundaries** (v1.2.1, archived 2026-12-11). Its code and docs are in [archive/area-boundaries/](archive/area-boundaries/README.md).
 
 ## Install
 
@@ -39,11 +42,12 @@ To update by hand: **FlyLow → Update & Reload**, or `pyrevit extensions update
 FlyLowBeTools.tab/
   bundle.yaml                     panel order, left to right (list new panels here)
   FlyLow.panel/Reload.pushbutton/
+  Modify.panel/SuperAlign.pushbutton/
   Library.panel/ValetLite.pushbutton/
+  Materials.panel/MatList.pushbutton/
   Schedules.panel/Schedule Master.pushbutton/
   Views.panel/RenameDup.pushbutton/
   Views.panel/NoMoreCopy1.smartbutton/
-  Areas.panel/Area Boundaries.pulldown/   Place Areas and Place All buttons
   Areas.panel/ColorSchemeCopy.pushbutton/
   Tabs.panel/Tab Layouts.pulldown/        Save Layout and Load Layout buttons
   Standards.panel/Standards Manual.pushbutton/
@@ -53,20 +57,23 @@ lib/flylow_ui/                    shared UI palette and WPF theme, importable by
 lib/flylow_rename/                shared rename engine (rules, tokens, sheet numbers)
 lib/flylow_nomorecopy/            NoMoreCopy1: duplicate detection, rename form, listener
 lib/flylow_session/               Update & Reload: open-window check, GitHub fast-forward
-lib/flylow_areas/                 Area Boundaries: boundary geometry, rules, Revit engine, window
 lib/flylow_colorscheme/           ColorSchemeCopy: Replace/Merge plan, scheme reading and writing, window
+lib/flylow_matlist/              MatList: used/unused split, favourites, texture lookup, panel
+lib/flylow_superalign/           Super Align: align and distribute maths, view measuring, palette
 lib/flylow_tablayouts/            Tab Layouts: layout data, per-user store, view tabs and tab groups, windows
 lib/flylow_manual/                Standards Manual: Word/PDF readers, numbering, pictures, index, search, windows
 lib/flylow_printset/              Print Set: naming, folder scan, schedule order, print run, PDFsharp (bin/), windows
 docs/                             one page per tool
   handoffs/                       dated coding-session handoffs (YYYY.MM.DD Handoff - <Topic>.md)
   ui-standards.md                 house look: colours, magenta icons, tagline
+  ux-standards.md                 house behaviour: wording, clicks, grids, windows, errors
   capabilities/                   what Revit, Enscape, Rhino and pyRevit are documented to do, with sources
 tests/<tool>/                     pytest suites for pure-Python code
+archive/                          retired tools, kept for reference; not loaded by pyRevit or pytest
 dev/                              developer scripts (icon generator)
 ```
 
-Add a new tool as a pushbutton folder under a panel (a new panel also goes in `FlyLowBeTools.tab/bundle.yaml`), with its docs in `docs/` and any tests in `tests/<tool>/`. New tools follow [docs/ui-standards.md](docs/ui-standards.md).
+Add a new tool as a pushbutton folder under a panel (a new panel also goes in `FlyLowBeTools.tab/bundle.yaml`), with its docs in `docs/` and any tests in `tests/<tool>/`. New tools follow [docs/ui-standards.md](docs/ui-standards.md) and [docs/ux-standards.md](docs/ux-standards.md).
 
 ## Development
 

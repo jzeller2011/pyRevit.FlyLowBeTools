@@ -54,3 +54,7 @@ STATE_BRUSHES = {
     "left": "StateLeft",
     "deleted": "StateDeleted",
 }
+
+# pyRevit config option listing the side-pane sections the user folded
+# ("schedule,other"), so they open the same way next time.
+SECTIONS_OPTION = "collapsed_sections"

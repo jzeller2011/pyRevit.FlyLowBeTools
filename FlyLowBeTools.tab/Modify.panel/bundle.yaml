@@ -1,0 +1,4 @@
+# Button order on the Modify panel, left to right.
+layout:
+  - FreeEndJoin
+  - SuperAlign

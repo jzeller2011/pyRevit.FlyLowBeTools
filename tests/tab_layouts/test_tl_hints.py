@@ -18,3 +18,9 @@ def test_save_summary_lists_unmatched_tabs():
     text = hints.save_summary(u"2 views", [u"Odd tab"])
     assert text.startswith(u"2 views\n1 tab couldn't")
     assert text.endswith(u"Odd tab")
+
+
+def test_delete_question_names_the_layout_and_says_it_is_permanent():
+    text = hints.delete_question(u"Option B")
+    assert u"“Option B”" in text
+    assert u"can't be undone" in text

@@ -33,6 +33,12 @@ def save_summary(description, unmatched):
     return text
 
 
+def delete_question(name):
+    """Asked before a saved layout is deleted (it can't be undone)."""
+    return (u"Delete the saved layout “{0}”? This can't be undone. Your "
+            u"open tabs aren't touched.").format(name)
+
+
 def replace_note(name):
     return u"Replaces the saved layout “{0}”.".format(name)
 

@@ -109,6 +109,19 @@ Same surface slots as AdvancedOpaque (Color, Roughness, Normal image, Cutout ima
 | The API can't start Revit's own Render. Posting the Render command only opens the dialog. | Verified | [Autodesk forum: How to render view by Revit API (2020)](https://forums.autodesk.com/t5/revit-api-forum/how-to-render-view-by-revitapi/m-p/9890216) (Vendor staff, relaying the dev team: "available only through the UI") | 2026-11-30 |
 | `IPhotoRenderContext` is for custom export (it hands geometry to your own code). It doesn't render an image. | Verified | [Revit API: IPhotoRenderContext](https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/d09d4ea2-1090-f2b9-8073-5fb8a796babf.htm) (Official) | 2026-11-30 |
 
+## 6. Reading a material's image (MatList v0.1)
+
+| Claim | Status | Source | Checked |
+| --- | --- | --- | --- |
+| A material's appearance is read with `AppearanceAssetElement.GetRenderingAsset()` on the element `Material.AppearanceAssetId` points to; no edit scope is needed to read. | Verified | [Building Coder: Material Texture Path](https://raw.githubusercontent.com/jeremytammik/tbc/gh-pages/a/1596_texture_path.html) (Vendor staff); [GetRenderingAsset](https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/fdf7c733-319d-d355-3dc5-4c776b8ba9e5.htm) (Official) | 2026-12-09 |
+| Textures hang off a slot as connected assets (`NumberOfConnectedProperties`, `GetConnectedProperty(i)`); a bitmap's path is its `unifiedbitmap_Bitmap` string. Textures can be nested, so the lookup should be recursive. | Verified | Building Coder 1596 (Vendor staff) | 2026-12-09 |
+| A stored path is relative to the Autodesk material library or an Additional render appearance path, or full when the file is elsewhere. Resolve relative ones against the library first, then the Revit.ini paths. | Verified | Building Coder 1596 (Vendor staff) | 2026-12-09 |
+| Revit.ini holds the Additional render appearance paths as `AdditionalRenderAppearancePaths` (Directories settings). | Verified | [Autodesk: Directories Settings in Revit.ini (2025)](https://help.autodesk.com/cloudhelp/2025/ENU/Revit-Customize/files/GUID-C1EAD1F7-0897-4C04-9F0E-E5E4376AB6DB.htm) (Official) | 2026-12-09 |
+| The user's Revit.ini is in `%APPDATA%\Autodesk\Revit\<product and release>` once Revit has run. | Verified | [Autodesk: About the Revit.ini file (2024)](https://help.autodesk.com/cloudhelp/2024/ENU/Revit-Customize/files/GUID-ECD1B2C6-7612-431E-ACDE-92A557862020.htm) (Official) | 2026-12-09 |
+| Several paths in that setting are separated by a pipe character, and relative ones are relative to the Revit.exe folder. | Inferred | One forum question (no answer) shows both: [Resolve relative Additional Render Appearance Paths](https://forums.autodesk.com/t5/revit-api-forum/resolve-relative-additional-render-appearance-paths/m-p/10768905) (Community) | 2026-12-09 |
+| The colour image slot is `generic_diffuse` for Generic and `opaque_albedo` / `surface_albedo` for Advanced; class-specific types use names like `hardwood_color`. | Verified for Generic and Advanced (section 2 and 3 above); class-specific names Untested | | 2026-12-09 |
+| `GetRenderingAsset()` can return an empty asset for some library appearances. | Untested | Forum report: [Why is AppearanceAssetElement empty in API?](https://forums.autodesk.com/t5/revit-api-forum/why-is-appearanceassetelement-empty-in-api/m-p/13388041) (Community, not read in full). MatList falls back to the colour. | 2026-12-09 |
+
 ## Corrections to earlier thinking
 
 - **Revit has a glossiness image.** An earlier design note said Revit's Generic material only had a glossiness slider. Aaron showed the Glossiness slot takes an image (2026-11-30).
