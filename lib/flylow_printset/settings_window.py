@@ -17,7 +17,7 @@ from System.Windows.Interop import WindowInteropHelper  # noqa: E402
 
 from pyrevit import forms  # noqa: E402
 
-from flylow_printset import TOOL_NAME, config, hints  # noqa: E402
+from flylow_printset import TOOL_NAME, config, disciplines, hints  # noqa: E402
 
 
 class SettingsWindow(forms.WPFWindow):
@@ -51,6 +51,9 @@ class SettingsWindow(forms.WPFWindow):
         self.IssuePdfBox.Text = self.data["issue_pdf"]
         self.ExcludeBox.Text = self.data["exclude"]
         self.KeepBox.Text = u"{0}".format(self.data["history_keep"])
+        self.GroupBox.IsChecked = bool(self.data["group_bookmarks"])
+        self.DisciplinesBox.Text = self.data["disciplines"] or \
+            disciplines.DEFAULT
         self.TokensText.Text = hints.TOKENS_HELP
         self.StatusText.Text = where
         self.SetList.SelectionChanged += self.on_pick
@@ -165,6 +168,10 @@ class SettingsWindow(forms.WPFWindow):
         self.data["issue_pdf"] = (self.IssuePdfBox.Text or u"").strip()
         self.data["exclude"] = (self.ExcludeBox.Text or u"").strip()
         self.data["history_keep"] = (self.KeepBox.Text or u"").strip()
+        self.data["group_bookmarks"] = bool(self.GroupBox.IsChecked)
+        text = (self.DisciplinesBox.Text or u"").strip()
+        self.data["disciplines"] = u"" if text == disciplines.DEFAULT \
+            else text
         self.data = config.normalise(self.data)
         problems = config.problems(self.data)
         if problems:

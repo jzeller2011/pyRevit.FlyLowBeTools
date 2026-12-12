@@ -9,6 +9,8 @@ One JSON document per project (stored in the model by storage.py):
      "issue_pdf": "{project} {description} {date}",
      "exclude": "*Combined*",
      "history_keep": 10,
+     "group_bookmarks": true,
+     "disciplines": "A=Architectural; S=Structural; ...",
      "sets": [{"name": "Contract Documents",
                "folder": "\\\\server\\2417\\Issued\\CDs",
                "master": "\\\\server\\2417\\Issued\\2417 CDs - Current.pdf",
@@ -25,7 +27,7 @@ the model's saved PDF export setups ("" = Revit's defaults).
 import copy
 import json
 
-from flylow_printset import naming
+from flylow_printset import disciplines, naming
 
 VERSION = 1
 
@@ -36,6 +38,8 @@ DEFAULTS = {
     "issue_pdf": u"{project} {description} {date}",
     "exclude": u"",
     "history_keep": 10,
+    "group_bookmarks": True,
+    "disciplines": u"",           # "" = disciplines.DEFAULT
     "sets": [],
 }
 
@@ -76,8 +80,13 @@ def normalise(data):
                 s[key] = raw[key]
         s["bookmarks"] = bool(s["bookmarks"])
         out["sets"].append(s)
+    out["group_bookmarks"] = bool(out["group_bookmarks"])
     out["version"] = VERSION
     return out
+
+
+def discipline_table(data):
+    return disciplines.parse(data.get("disciplines") or disciplines.DEFAULT)
 
 
 def loads(text):
@@ -108,6 +117,7 @@ def problems(data):
     if (data.get("issue_pdf") or u"").strip():
         found += [u"Issuance PDF name: " + p for p in
                   naming.pattern_problems(data.get("issue_pdf"))]
+    found += disciplines.problems(data.get("disciplines"))
     names = [s.get("name", u"").strip() for s in data.get("sets", [])]
     for i, s in enumerate(data.get("sets", [])):
         label = names[i] or u"(set {0})".format(i + 1)

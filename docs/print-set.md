@@ -1,11 +1,19 @@
-# Print Set (v0.1.1)
+# Print Set (v0.2)
 
 **FlyLowBeTools → Sheets → Print Set.** Prints sheets for an issuance, one PDF per sheet, into that issuance's own folder. It then rebuilds one or more **master sets**, such as "Contract Documents" or "Client Presentation". Each master always holds the newest PDF of every sheet in its Sheet List schedule, in the schedule's order, with a bookmark per sheet.
 
 - **Click:** opens the print window. Tick the master sets to update, tick the sheets, then Print.
 - **Shift-click**, or **Settings...** in the window: opens the master sets and name patterns. The first run opens Settings first.
 
-**Status:** first build. The logic (naming, folder scan, schedule order, master rebuild, issuance log, the whole print run with a stand-in for Revit) is written and tested in CPython (33 tests). The windows, the Revit export, the settings stored in the model, and PDFsharp inside Revit are written but **untested in Revit**. Anything marked **GUESS** here or in the code needs checking.
+**Status:** v0.1.1 tested in Revit 2025 by Jim (2026-12-12), and all of the test steps below passed. The v0.2 additions are tested in CPython only.
+
+## v0.2 (2026-12-12)
+
+- **Page labels:** each page's label (the page "number" shown in Bluebeam's and Acrobat's page box and thumbnails) is now the sheet's number and name, the same as its bookmark. A sheet with more than one page gets `(2)`, `(3)` on the extra pages. The labels are written as the PDF's `/PageLabels` number tree, using PDFsharp's low-level dictionaries (**GUESS**: check in Bluebeam).
+- **Nested bookmarks:** sheet bookmarks sit under a discipline bookmark (A sheets under Architectural, S under Structural, and so on). The discipline comes from the letters at the front of the sheet number, matched against a CODE=Name list in Settings. The default is the US National CAD Standard designators, and the longest code wins (`FP=Fire Protection` beats `F`). Sheets with no match go under Other. Each run of consecutive sheets in the schedule makes one group. It can be turned off in Settings. The issuance PDF is nested the same way.
+- **Change summary:** every rebuild compares the master with the previous rebuild and lists sheets Added, Removed (with why: no longer in the schedule, sheet deleted, or no PDF found), Revised (with the old and new issuance), and Moved (a new place in the schedule). The summary appears in the results window and the closing message. It's also added to the top of `<master name> - Changes.txt` beside the master, newest run first. The record it compares against is `_history\<master name>.contents.json`. The first run after updating has nothing to compare with, so it's listed as the starting point.
+
+Earlier status: first build. The logic (naming, folder scan, schedule order, master rebuild, issuance log, the whole print run with a stand-in for Revit) is written and tested in CPython (33 tests). The windows, the Revit export, the settings stored in the model, and PDFsharp inside Revit are written but **untested in Revit**. Anything marked **GUESS** here or in the code needs checking.
 
 ## v0.1.1 (2026-12-12)
 
@@ -69,6 +77,8 @@ Settings are kept **in the model** (Extensible Storage on Project Information), 
 | Issuance PDF | `{project} {description} {date}` | Leave it empty to never make one. |
 | Ignore PDFs named | (empty) | Wildcards, e.g. `*Combined*; *Rev ? Set*` |
 | Backups to keep | 10 | Per master, in `_history\` beside it. |
+| Nest bookmarks under disciplines | on | |
+| Disciplines | US National CAD Standard | `A=Architectural; S=Structural; FP=Fire Protection; ...` |
 
 **Tokens:** `{number} {name} {rev} {revdate} {revdesc} {date} {description} {project} {projectname} {set}`. A date can take a format, such as `{date:%Y%m%d}`. Characters Windows doesn't allow become `-`, and dangling separators left by empty tokens are dropped.
 
@@ -112,12 +122,14 @@ pyRevit runs this in IronPython, so joining PDFs needs a .NET library. The tool 
 | `lib/flylow_printset/files.py` | Lock check, backups, safe replace (tested) |
 | `lib/flylow_printset/rows.py` | Sheet list rows, status, Tick choices (tested) |
 | `lib/flylow_printset/job.py` | One print and rebuild run, with export and merge passed in (tested) |
-| `lib/flylow_printset/pdf_ops.py` | Merge: PDFsharp in Revit, pypdf in tests (pypdf path tested) |
+| `lib/flylow_printset/pdf_ops.py` | Merge, nested bookmarks, page labels: PDFsharp in Revit, pypdf in tests (pypdf path tested) |
+| `lib/flylow_printset/disciplines.py` | Sheet number to discipline name (tested) |
+| `lib/flylow_printset/changes.py` | Added, removed, revised and moved between rebuilds; Changes.txt (tested) |
 | `lib/flylow_printset/revit_data.py` | Sheets, revisions, sheet sets, schedules, PDF setups, export (Revit, untested) |
 | `lib/flylow_printset/storage.py` | Settings in the model (Revit, untested) |
 | `lib/flylow_printset/app.py`, `print_window.*`, `settings_window.*` | Entry point and windows (Revit, untested) |
 | `dev/make_print_set_icon.py` | Icon generator |
-| `tests/print_set/` | 33 tests |
+| `tests/print_set/` | 40 tests |
 
 ## Testing in Revit 2025
 

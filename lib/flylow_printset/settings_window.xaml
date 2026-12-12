@@ -1,7 +1,7 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Print Set - Settings"
-        Width="820" Height="640" MinWidth="700" MinHeight="560"
+        Width="840" Height="740" MinWidth="700" MinHeight="640"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False" ResizeMode="CanResize"
         FontFamily="Segoe UI" FontSize="12"
@@ -95,8 +95,10 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.ColumnSpan="2" Text="Names" Style="{DynamicResource Heading}"/>
+                    <TextBlock Grid.ColumnSpan="2" Text="Names and bookmarks" Style="{DynamicResource Heading}"/>
                     <TextBlock Grid.Row="1" Text="Issuance folder:" VerticalAlignment="Center" Margin="0,0,8,6"/>
                     <TextBox x:Name="IssuanceBox" Grid.Row="1" Grid.Column="1" Padding="4,2" Margin="0,0,0,6"
                              ToolTip="Name of each issuance's folder, e.g. {date} {description} gives 2026-12-11 Bulletin 2."/>
@@ -112,7 +114,14 @@
                     <TextBlock Grid.Row="5" Text="Backups to keep:" VerticalAlignment="Center" Margin="0,0,8,6"/>
                     <TextBox x:Name="KeepBox" Grid.Row="5" Grid.Column="1" Width="60" HorizontalAlignment="Left" Padding="4,2" Margin="0,0,0,6"
                              ToolTip="Copies of each earlier master kept in a _history folder beside it. 0 keeps none."/>
-                    <TextBlock x:Name="TokensText" Grid.Row="6" Grid.ColumnSpan="2" Style="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                    <CheckBox x:Name="GroupBox" Grid.Row="6" Grid.Column="1" Margin="0,0,0,6"
+                              Content="Nest sheet bookmarks under their discipline (A sheets under Architectural...)"
+                              ToolTip="Group each master's bookmarks by the letters at the front of the sheet number, using the list below."/>
+                    <TextBlock Grid.Row="7" Text="Disciplines:" VerticalAlignment="Top" Margin="0,3,8,6"/>
+                    <TextBox x:Name="DisciplinesBox" Grid.Row="7" Grid.Column="1" Padding="4,2" Margin="0,0,0,6"
+                             TextWrapping="Wrap" AcceptsReturn="False" Height="44" VerticalScrollBarVisibility="Auto"
+                             ToolTip="CODE=Name pairs separated by ; e.g. A=Architectural; S=Structural; FP=Fire Protection. The longest code that starts a sheet number wins. Empty = the US National CAD Standard list."/>
+                    <TextBlock x:Name="TokensText" Grid.Row="8" Grid.ColumnSpan="2" Style="{DynamicResource Muted}" TextWrapping="Wrap"/>
                 </Grid>
             </Border>
         </Grid>

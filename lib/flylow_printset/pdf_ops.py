@@ -7,7 +7,14 @@ small Microsoft.Extensions DLLs it needs. Version 6.5 and later moved
 to AGPL, so don't upgrade past 6.2.x without checking the licence.
 In CPython (tests, dev scripts) it uses pypdf.
 
-    merge([(path, bookmark), ...], out_path)  -> MergeResult
+    merge([(path, bookmark), ...], out_path)           -> MergeResult
+    merge([(path, bookmark, group), ...], out_path)    nested bookmarks
+
+Each sheet gets a bookmark (under its group's bookmark when a group is
+given; consecutive sheets with the same group share one) and a page
+label: the page "number" a viewer shows (Bluebeam's and Acrobat's page
+box, thumbnails) becomes the bookmark text. A sheet with more than one
+page labels the rest "A2.01 - Plan (2)", "(3)"...
 
 Writes to out_path only; files.replace() swaps it in afterwards.
 """
@@ -26,6 +33,23 @@ class MergeResult(object):
 
 class PdfLibraryError(Exception):
     pass
+
+
+def layout(entries):
+    """Normalise entries to (path, title, group) and work out, per entry,
+    whether it opens a new group. Pure: shared by both backends."""
+    out, last = [], object()
+    for e in entries:
+        path, title = e[0], e[1]
+        group = e[2] if len(e) > 2 else None
+        out.append((path, title, group, group is not None and group != last))
+        last = group
+    return out
+
+
+def page_labels(title, count):
+    return [title if i == 0 else u"{0} ({1})".format(title, i + 1)
+            for i in range(count)]
 
 
 def _ironpython():
@@ -66,14 +90,17 @@ def _load_pdfsharp():
     _loaded.append(System)
 
 
-def _merge_pdfsharp(entries, out_path, bookmarks):
+def _merge_pdfsharp(entries, out_path, bookmarks, labels=True):
     _load_pdfsharp()
-    from PdfSharp.Pdf import PdfDocument
+    from PdfSharp.Pdf import (PdfArray, PdfDictionary, PdfDocument,
+                              PdfInteger, PdfString, PdfStringEncoding)
     from PdfSharp.Pdf.IO import PdfReader, PdfDocumentOpenMode
     result = MergeResult()
     out = PdfDocument()
+    page_texts = []
     try:
-        for path, title in entries:
+        parent = None
+        for path, title, group, new_group in layout(entries):
             try:
                 src = PdfReader.Open(path, PdfDocumentOpenMode.Import)
             except Exception as exc:
@@ -86,10 +113,29 @@ def _merge_pdfsharp(entries, out_path, bookmarks):
                     if first is None:
                         first = page
                 if first is not None and bookmarks and title:
-                    out.Outlines.Add(title, first, False)
+                    if group is None:
+                        parent = None
+                        out.Outlines.Add(title, first, False)
+                    else:
+                        if new_group or parent is None:
+                            parent = out.Outlines.Add(group, first, True)
+                        parent.Outlines.Add(title, first, False)
+                page_texts += page_labels(title or u"", src.PageCount)
                 result.pages += src.PageCount
             finally:
                 src.Dispose()
+        if labels and result.pages and any(page_texts):
+            # /PageLabels number tree: [0 <</P (label)>> 1 <</P ...>> ...]
+            nums = PdfArray(out)
+            for i, text in enumerate(page_texts):
+                entry = PdfDictionary(out)
+                entry.Elements.SetValue(
+                    "/P", PdfString(text, PdfStringEncoding.Unicode))
+                nums.Elements.Add(PdfInteger(i))
+                nums.Elements.Add(entry)
+            tree = PdfDictionary(out)
+            tree.Elements.SetValue("/Nums", nums)
+            out.Internals.Catalog.Elements.SetValue("/PageLabels", tree)
         if result.pages:
             out.Save(out_path)
     finally:
@@ -109,11 +155,13 @@ def page_count_pdfsharp(path):
 
 # ----- pypdf (CPython) ---------------------------------------------------------
 
-def _merge_pypdf(entries, out_path, bookmarks):
+def _merge_pypdf(entries, out_path, bookmarks, labels=True):
     from pypdf import PdfReader, PdfWriter
     result = MergeResult()
     writer = PdfWriter()
-    for path, title in entries:
+    parent = None
+    spans = []
+    for path, title, group, new_group in layout(entries):
         try:
             reader = PdfReader(path)
             pages = list(reader.pages)
@@ -124,8 +172,21 @@ def _merge_pypdf(entries, out_path, bookmarks):
         for page in pages:
             writer.add_page(page)
         if pages and bookmarks and title:
-            writer.add_outline_item(title, start)
+            if group is None:
+                parent = None
+                writer.add_outline_item(title, start, is_open=False)
+            else:
+                if new_group or parent is None:
+                    parent = writer.add_outline_item(group, start)
+                writer.add_outline_item(title, start, parent=parent,
+                                        is_open=False)
+        spans.append((start, title or u"", len(pages)))
         result.pages += len(pages)
+    if labels:
+        for start, title, count in spans:
+            for i, text in enumerate(page_labels(title, count)):
+                if text:
+                    writer.set_page_label(start + i, start + i, prefix=text)
     if result.pages:
         with open(out_path, "wb") as handle:
             writer.write(handle)
@@ -134,11 +195,11 @@ def _merge_pypdf(entries, out_path, bookmarks):
 
 # ----- public ------------------------------------------------------------------
 
-def merge(entries, out_path, bookmarks=True):
-    """Join `entries` [(pdf path, bookmark title)] into out_path."""
+def merge(entries, out_path, bookmarks=True, labels=True):
+    """Join `entries` [(pdf path, title[, group])] into out_path."""
     if _ironpython():
-        return _merge_pdfsharp(entries, out_path, bookmarks)
-    return _merge_pypdf(entries, out_path, bookmarks)
+        return _merge_pdfsharp(entries, out_path, bookmarks, labels)
+    return _merge_pypdf(entries, out_path, bookmarks, labels)
 
 
 def available():

@@ -17,8 +17,9 @@ import traceback
 
 from pyrevit import forms, script  # noqa: E402
 
-from flylow_printset import (CONFIG_SECTION, TOOL_NAME, issuelog, job,  # noqa: E402
-                             naming, pdf_ops, plan, revit_data, scan, storage)
+from flylow_printset import (CONFIG_SECTION, TOOL_NAME, changes,  # noqa: E402
+                             issuelog, job, naming, pdf_ops, plan,
+                             revit_data, scan, storage)
 
 LOG = script.get_logger()
 
@@ -183,6 +184,13 @@ def _show_report(report, spec):
             continue
         out.print_html(u"Master: " + _link(sr.master) +
                        u" ({0} pages)".format(sr.pages))
+        if sr.diff is not None:
+            out.print_md(u"**Changes: {0}.**".format(sr.diff.counts()))
+            body = changes.lines(sr.diff)[1:]
+            if body:
+                out.print_code(u"\n".join(l.strip() for l in body))
+            if sr.changes_file:
+                out.print_html(u"Saved to " + _link(sr.changes_file))
         out.print_md(sr.plan.summary() + u".")
         if sr.plan.never_printed:
             out.print_md(u"Never printed: " + u", ".join(
@@ -200,9 +208,11 @@ def _show_report(report, spec):
     masters = [sr.master for sr in report.sets
                if not sr.error and os.path.isfile(sr.master)]
     if masters and not report.stopped:
+        lines = [u"{0}: {1}.".format(sr.name, sr.diff.counts())
+                 for sr in report.sets if sr.diff is not None]
         pick = forms.alert(u"Done. Open the master{0}?".format(
             u"s" if len(masters) > 1 else u""), title=TOOL_NAME,
-            options=[u"Open", u"Close"])
+            sub_msg=u"\n".join(lines), options=[u"Open", u"Close"])
         if pick == u"Open":
             for m in masters:
                 try:

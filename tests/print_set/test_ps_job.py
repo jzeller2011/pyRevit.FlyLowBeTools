@@ -46,7 +46,10 @@ def setup(tmp_path, make_pdf):
 
     def export(sheet, folder, stem, setup):
         exported.append((sheet.number, setup))
-        return make_pdf(os.path.join(folder, stem + u".pdf"), sheet.number)
+        path = make_pdf(os.path.join(folder, stem + u".pdf"), sheet.number)
+        stamp = 1.7e9 + 100 * len(exported)     # each print is newer
+        os.utime(path, (stamp, stamp))
+        return path
 
     return root, settings, export, exported
 
@@ -86,7 +89,15 @@ def test_print_and_rebuild(setup, make_pdf):
     assert sr.error == u"" and sr.pages == 4
     assert [p.number for p in sr.plan.pages] == ORDER
     reader = pypdf.PdfReader(sr.master)
-    assert [o.title for o in reader.outline][1] == u"S2.01 - Framing"
+    out = reader.outline
+    assert [o.title for o in out if not isinstance(o, list)] == \
+        [u"General", u"Structural", u"Architectural"]
+    assert [o.title for o in out[5]] == [u"A2.01 - Plan L2",
+                                         u"A2.02 - Plan L3"]
+    assert reader.page_labels == [u"G0.01 - Cover", u"S2.01 - Framing",
+                                  u"A2.01 - Plan L2", u"A2.02 - Plan L3"]
+    assert sr.diff.first and len(sr.diff.added) == 4
+    assert os.path.isfile(sr.changes_file)
     assert "A2.02 old" in reader.pages[3].extract_text()
     log = issuelog.load(os.path.join(root, u"CDs"))["issuances"][0]
     assert log["sheets"] == {u"G0.01": u"1", u"A2.01": u"4"}
@@ -98,6 +109,19 @@ def test_print_and_rebuild(setup, make_pdf):
                    pdf_ops.merge, now=NOW + datetime.timedelta(minutes=5))
     assert rep2.sets[0].backup and os.path.isfile(rep2.sets[0].backup)
     assert rep2.sets[0].pages == 4
+    d = rep2.sets[0].diff
+    assert not d.first and [o["number"] for o, e in d.revised] == [u"A2.01"]
+    assert d.unchanged == 3 and not d.added and not d.removed
+    with open(rep2.sets[0].changes_file, encoding="utf-8-sig") as handle:
+        log = handle.read()
+    assert log.index(u"Revised  A2.01") < log.index(u"First record")
+
+    # a sheet leaves the schedule: removed, with why
+    rep3 = job.run(_spec(numbers=[], orders={u"CDs": ORDER[:3]}), settings,
+                   SHEETS, export, pdf_ops.merge)
+    d = rep3.sets[0].diff
+    assert [(o["number"], why) for o, why in d.removed] == \
+        [(u"A2.02", u"no longer in the schedule")]
 
 
 def test_rebuild_only_and_two_sets(setup, make_pdf):

@@ -15,7 +15,8 @@ progress  progress(done, total, text) -> False to stop (optional)
 import datetime
 import os
 
-from flylow_printset import files, issuelog, naming, plan, scan
+from flylow_printset import (changes, config, disciplines, files,
+                             issuelog, naming, plan, scan)
 
 
 class Spec(object):
@@ -42,6 +43,8 @@ class SetReport(object):
         self.backup = None
         self.error = u""
         self.unmatched = 0
+        self.diff = None          # changes.Diff against the last rebuild
+        self.changes_file = None  # "<master> - Changes.txt"
 
 
 class Report(object):
@@ -115,7 +118,8 @@ def run(spec, settings, sheets, export, merge, progress=None, user=None,
         if report.stopped:
             break
         tick(u"Rebuilding {0}".format(s["name"]))
-        report.sets.append(_rebuild(s, spec, settings, sheets, merge, now))
+        report.sets.append(_rebuild(s, spec, settings, sheets, merge, now,
+                                    user))
     return report
 
 
@@ -182,7 +186,9 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
             if issue_name:
                 issue_pdf = issue_name + u".pdf"
                 out = os.path.join(folder, issue_pdf)
-                entries = [(p, _bookmark(sheets, n)) for n, p in printed]
+                table = _groups(settings)
+                entries = [(p, _bookmark(sheets, n), _group(table, n))
+                           for n, p in printed]
                 res = merge(entries, files.temp_beside(out), True)
                 if res.pages:
                     try:
@@ -221,7 +227,7 @@ def _print_order(spec):
 
 # ----- rebuilding a master -------------------------------------------------------
 
-def _rebuild(s, spec, settings, sheets, merge, now):
+def _rebuild(s, spec, settings, sheets, merge, now, user=u""):
     rep = SetReport(s["name"], s["master"])
     order = spec.orders.get(s["name"])
     if not order:
@@ -246,8 +252,9 @@ def _rebuild(s, spec, settings, sheets, merge, now):
     if folder and not os.path.isdir(folder):
         os.makedirs(folder)
     tmp = files.temp_beside(master)
-    res = merge([(p.path, p.bookmark) for p in rep.plan.pages], tmp,
-                s.get("bookmarks", True))
+    table = _groups(settings)
+    res = merge([(p.path, p.bookmark, _group(table, p.number))
+                 for p in rep.plan.pages], tmp, s.get("bookmarks", True))
     rep.failed = res.failed
     if not res.pages:
         rep.error = u"None of the sheet PDFs could be read."
@@ -260,7 +267,35 @@ def _rebuild(s, spec, settings, sheets, merge, now):
         rep.error = u"The master couldn't be replaced: {0}".format(exc)
         return rep
     rep.pages = res.pages
+    _record_changes(rep, master, sheets, spec, now, user,
+                    set(p for p, _ in res.failed))
     return rep
+
+
+def _record_changes(rep, master, sheets, spec, now, user, failed):
+    """Compare with the last rebuild, save the new record, add to the
+    master's Changes.txt. Never stops the run."""
+    pages = [p for p in rep.plan.pages if p.path not in failed]
+    new = changes.contents(pages)
+    why = dict((n, u"no PDF of it found") for n in rep.plan.never_printed)
+    old = changes.load_state(master)
+    for e in old or []:
+        n = e["number"]
+        if n not in sheets:
+            why[n] = u"sheet deleted from the model"
+        elif n not in why:
+            why[n] = u"no longer in the schedule"
+    rep.diff = changes.compare(old, new, why)
+    what = (u"print: " + spec.description) if spec.numbers else \
+        u"rebuild only"
+    header = u"{0}  {1}  {2}  ({3} pages)".format(
+        now.strftime("%Y-%m-%d %H:%M"), user or u"", what, rep.pages)
+    try:
+        changes.save_state(master, new)
+        rep.changes_file = changes.write_log(master, header,
+                                             changes.lines(rep.diff))
+    except Exception:
+        rep.changes_file = None
 
 
 # ----- helpers ---------------------------------------------------------------
@@ -279,6 +314,16 @@ def _values(spec, sheet, set_name):
     if sheet is not None:
         v.update(sheet.tokens())
     return v
+
+
+def _groups(settings):
+    if not settings.get("group_bookmarks", True):
+        return None
+    return config.discipline_table(settings)
+
+
+def _group(table, number):
+    return None if table is None else disciplines.discipline(number, table)
 
 
 def _bookmark(sheets, number):
