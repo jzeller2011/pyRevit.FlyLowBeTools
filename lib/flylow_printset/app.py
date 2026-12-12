@@ -195,9 +195,18 @@ def _monitored(uiapp, ctx, spec, work):
             LOG.debug(traceback.format_exc())
     masters = [sr.master for sr in report.sets if not sr.error]
     _show_report(report, spec)
-    win.finished(report, record, masters, saved)
-    win.Hide()
-    win.ShowDialog()
+    try:
+        win.finished(report, record, masters, saved)
+        win.Hide()
+        win.ShowDialog()
+    except Exception:                   # the run is done: never fail here
+        LOG.warning(u"The run window couldn't show the result:\n" +
+                    traceback.format_exc())
+        win.running = False
+        try:
+            win.Close()
+        except Exception:
+            pass
     return report
 
 

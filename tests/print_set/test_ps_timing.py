@@ -101,6 +101,8 @@ def test_finish_record_and_slowest():
 def test_fmt():
     assert timing.fmt(None) == u"—"
     assert timing.fmt(0.84) == u"0.8 s"
+    assert timing.fmt(0) == u"0.0 s"            # ints: IronPython bug, v0.5
+    assert timing.fmt(42) == u"42 s"
     assert timing.fmt(42.2) == u"42 s"
     assert timing.fmt(185) == u"3 min 05 s"
     assert timing.fmt(3720) == u"1 h 02 min"

@@ -177,6 +177,7 @@ def fmt(seconds):
     """'0.8 s', '42 s', '3 min 05 s', '1 h 02 min'."""
     if seconds is None:
         return u"—"
+    seconds = float(seconds)        # IronPython: no precision on ints
     if seconds < 10:
         return u"{0:.1f} s".format(seconds)
     if seconds < 60:
@@ -225,7 +226,7 @@ def change(this, ref):
     missing or the times are too short to matter."""
     if this is None or not ref or (this < 1 and ref < 1):
         return u""
-    pct = int(round(100.0 * (this - ref) / ref))
+    pct = int(round(100.0 * (float(this) - ref) / ref))
     return u"{0}{1}%".format(u"+" if pct > 0 else u"", pct)
 
 

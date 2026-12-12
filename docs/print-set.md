@@ -7,6 +7,10 @@
 
 **Status:** v0.1 to v0.4 tested in Revit 2025 by Jim (2026-12-12). The v0.5 run window and multi-select ticking are tested in CPython only (timing and click logic).
 
+## v0.5.1 (2026-12-12)
+
+- Fixed the error at the end of a run (`Precision not allowed in integer format specifier`): IronPython can't format a whole number with decimals, and "time left" is a whole 0 at the end. Times are now converted to decimals first. A problem in the run window after the run is now logged as a warning instead of an error, because by then the work is already done.
+
 ## v0.5 (2026-12-12): run window and ticking many rows
 
 Prints were starting to take a long time, so every run is now timed and shown live.
