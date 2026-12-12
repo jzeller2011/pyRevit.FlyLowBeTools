@@ -33,17 +33,21 @@ def test_no_hex_colours():
 
 
 def test_main_window_has_tagline_and_hint_dialog_has_none():
-    xaml = _read(os.path.join(LIB, "print_window.xaml"))
-    assert u'Text="Fly Low, Be Cool"' in xaml
-    assert u"{DynamicResource Tagline}" in xaml
-    assert u'x:Name="HintText"' in xaml and u'x:Name="HelpMark"' in xaml
+    for name in ("print_window.xaml", "split_window.xaml"):
+        xaml = _read(os.path.join(LIB, name))
+        assert u'Text="Fly Low, Be Cool"' in xaml
+        assert u"{DynamicResource Tagline}" in xaml
+        assert u'x:Name="HintText"' in xaml and u'x:Name="HelpMark"' in xaml
+    for key in (u"Ctrl+Enter", u"Esc"):
+        assert key in hints.SPLIT_HINT and key in hints.SPLIT_KEYS
     assert u"Fly Low" not in _read(os.path.join(LIB, "settings_window.xaml"))
     for key in (u"Space", u"Ctrl+F", u"Ctrl+Enter", u"Esc"):
         assert key in hints.PRINT_HINT and key in hints.PRINT_KEYS
 
 
 def test_every_input_has_a_tooltip():
-    for name in ("print_window.xaml", "settings_window.xaml"):
+    for name in ("print_window.xaml", "settings_window.xaml",
+                 "split_window.xaml"):
         xaml = _read(os.path.join(LIB, name))
         assert u'WindowStartupLocation="CenterOwner"' in xaml
         for tag in re.findall(

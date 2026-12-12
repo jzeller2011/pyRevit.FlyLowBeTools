@@ -1,0 +1,107 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Print Set - Split consultant PDF"
+        Width="900" Height="660" MinWidth="680" MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False" ResizeMode="CanResize"
+        FontFamily="Segoe UI" FontSize="12"
+        Background="{DynamicResource Bg}"
+        Foreground="{DynamicResource Fg}">
+    <Grid Margin="12,10,12,6">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{DynamicResource Section}" Margin="0,0,0,8">
+            <StackPanel>
+                <TextBlock Text="Consultant's combined PDF" Style="{DynamicResource Heading}"/>
+                <DockPanel>
+                    <Button x:Name="BrowseButton" DockPanel.Dock="Right" Content="Browse..." Margin="6,0,0,0"
+                            ToolTip="Pick the consultant's combined PDF."/>
+                    <TextBox x:Name="PdfBox" Padding="4,3" IsReadOnly="True"
+                             ToolTip="Each page becomes one sheet file, named from its page label (what Bluebeam shows in the page box)."/>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1" Style="{DynamicResource Section}" Margin="0,0,0,8">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Margin="12,0,0,0" Width="240">
+                    <TextBlock Text="Into discipline folder" Style="{DynamicResource Heading}"/>
+                    <ComboBox x:Name="FolderBox" IsEditable="True"
+                              ToolTip="The discipline folder inside each package (Civil, Structural, MEP...). Guessed from the sheet numbers; type a new name to make one. Ignored for master sets without discipline folders."/>
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="Add the sheets to these master sets" Style="{DynamicResource Heading}"/>
+                    <WrapPanel x:Name="SetsPanel" Margin="0,2,0,0"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <DataGrid x:Name="PageGrid" Grid.Row="2" Style="{DynamicResource EditorGrid}"
+                  AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                  HeadersVisibility="Column"
+                  ToolTip="Edit a file name to fix it; clear it to leave that page out (a cover letter, say).">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Page" Binding="{Binding Page}" IsReadOnly="True" Width="50"/>
+                <DataGridTextColumn Header="Page label" Binding="{Binding Label}" IsReadOnly="True" Width="*"/>
+                <DataGridTextColumn Header="File name (.pdf)" Binding="{Binding FileName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                <DataGridTextColumn Header="Sheet in model" Binding="{Binding Sheet}" IsReadOnly="True" Width="100"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <Border Grid.Row="3" Style="{DynamicResource Section}" Margin="0,8,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="110"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock Text="Description:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox x:Name="DescriptionBox" Grid.Column="1" Padding="4,2"
+                         ToolTip="What this issuance is, e.g. SE Bulletin 1. Fills {description} in the folder name."/>
+                <TextBlock Grid.Column="2" Text="Date:" VerticalAlignment="Center" Margin="12,0,8,0"/>
+                <TextBox x:Name="DateBox" Grid.Column="3" Padding="4,2"
+                         ToolTip="Issue date, as YYYY-MM-DD. Fills {date}."/>
+                <CheckBox x:Name="KeepBox" Grid.Row="1" Grid.ColumnSpan="4" Margin="0,8,0,0" IsChecked="True"
+                          Content="Also copy the consultant's whole PDF into the issuance folder (named by the Issuance PDF pattern)"
+                          ToolTip="Keeps the combined set beside its sheets, e.g. Compiled Print Set.pdf. It's never mistaken for a sheet."/>
+                <TextBlock x:Name="FolderText" Grid.Row="2" Grid.ColumnSpan="4" Style="{DynamicResource Muted}"
+                           TextWrapping="Wrap" Margin="0,6,0,0"/>
+            </Grid>
+        </Border>
+
+        <DockPanel Grid.Row="4" Margin="0,10,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="SplitButton" Content="Split and rebuild" IsDefault="True" Style="{DynamicResource AccentButton}"
+                        ToolTip="Write one PDF per page into each chosen master's issuance folder, then rebuild those masters. Ctrl+Enter does the same."/>
+                <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Margin="0"
+                        ToolTip="Close without splitting. Esc does the same."/>
+            </StackPanel>
+            <Border x:Name="HelpMark" DockPanel.Dock="Left" Width="16" Height="16" CornerRadius="8"
+                    BorderThickness="1" BorderBrush="{DynamicResource FgMuted}" Margin="0,0,6,0"
+                    VerticalAlignment="Center" Background="Transparent"
+                    ToolTipService.ShowDuration="60000" ToolTipService.InitialShowDelay="100">
+                <TextBlock Text="?" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Style="{DynamicResource Muted}"/>
+            </Border>
+            <TextBlock x:Name="HintText" VerticalAlignment="Center" FontSize="10" TextWrapping="Wrap"
+                       Foreground="{DynamicResource FgMuted}" IsHitTestVisible="False"/>
+        </DockPanel>
+
+        <TextBlock Grid.Row="5" Text="Fly Low, Be Cool" Foreground="{DynamicResource Tagline}"
+                   FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                   Margin="0,6,0,0" IsHitTestVisible="False"/>
+    </Grid>
+</Window>

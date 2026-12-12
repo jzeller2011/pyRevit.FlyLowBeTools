@@ -18,7 +18,7 @@ import traceback
 from pyrevit import forms, script  # noqa: E402
 
 from flylow_printset import (CONFIG_SECTION, TOOL_NAME, changes,  # noqa: E402
-                             issuelog, job, naming, pdf_ops, plan,
+                             consultant, job, naming, pdf_ops, plan,
                              revit_data, scan, storage)
 
 LOG = script.get_logger()
@@ -54,13 +54,13 @@ class Context(object):
                 return s
         return None
 
+    def matcher(self):
+        return naming.SheetMatcher(list(self.sheets),
+                                   self.settings["sheet_file"],
+                                   self.settings.get("exclude"))
+
     def scan(self, name):
-        s = self.set_by_name(name)
-        log = issuelog.load(s["folder"])
-        matcher = naming.SheetMatcher(list(self.sheets),
-                                      self.settings["sheet_file"],
-                                      self.settings.get("exclude"))
-        return scan.scan(s["folder"], matcher, log), log
+        return scan.scan_set(self.set_by_name(name), self.matcher())
 
 
 def _alert(text, warn=False):
@@ -121,6 +121,16 @@ def run(uiapp, shift_click=False):
                 settings, where = storage.load(doc)
             chosen = win.targets()
             continue
+        if win.action == "split":
+            from flylow_printset.split_window import SplitWindow
+            sw = SplitWindow(uiapp, ctx, win.targets())
+            sw.ShowDialog()
+            if sw.spec is None:
+                chosen = win.targets()
+                continue
+            report = _run_split(ctx, sw.spec)
+            _show_report(report, sw.spec)
+            return
         if win.action not in ("print", "rebuild"):
             return
         setattr(cfg, "last_sets", u"; ".join(win.spec.sets))
@@ -158,6 +168,16 @@ def _run_job(doc, ctx, spec):
                        progress, linker=linker)
 
 
+def _run_split(ctx, spec):
+    title = u"{0}: splitting and rebuilding...".format(TOOL_NAME)
+    with forms.ProgressBar(title=title) as bar:
+        def progress(done, total, text):
+            bar.title = u"{0}: {1}".format(TOOL_NAME, text)
+            bar.update_progress(done, total)
+        return consultant.run(spec, ctx.settings, ctx.sheets, pdf_ops.split,
+                              pdf_ops.merge, progress=progress)
+
+
 def _link(path):
     return u'<a href="file:///{0}">{1}</a>'.format(
         path.replace(u"\\", u"/"), path)
@@ -169,14 +189,18 @@ def _show_report(report, spec):
     if report.blocked:
         _alert(u"\n".join(report.blocked), warn=True)
         return
-    out.print_md(u"## {0}: {1}".format(
-        TOOL_NAME, u"print" if spec.numbers else u"rebuild masters"))
+    kind = u"split consultant PDF" if getattr(spec, "pdf", None) else (
+        u"print" if spec.numbers else u"rebuild masters")
+    out.print_md(u"## {0}: {1}".format(TOOL_NAME, kind))
     if report.stopped:
         out.print_md(u"**Stopped before the end.** What's listed below was "
                      u"done.")
     for folder in report.issuance_folders:
         out.print_html(u"Issuance folder: " + _link(folder))
-    if spec.numbers:
+    if getattr(spec, "pdf", None):
+        out.print_md(u"Split **{0}** sheet files from {1}.".format(
+            len(report.printed), os.path.basename(spec.pdf)))
+    elif spec.numbers:
         out.print_md(u"Printed **{0}** of {1} ticked sheets.".format(
             len(report.printed), len(spec.numbers)))
     for path in report.issue_pdfs:

@@ -81,7 +81,7 @@ def preflight(spec, settings):
             reasons.append(u"{0} is open in another program (Bluebeam or "
                            u"Acrobat?). Close it and try again.".format(
                                s["master"]))
-        if spec.numbers and not (s.get("folder") or u"").strip():
+        if not (s.get("folder") or u"").strip():
             reasons.append(u"“{0}” has no sheet folder.".format(name))
     if spec.numbers and not naming.file_name(
             settings["issuance_folder"],
@@ -151,12 +151,13 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
     groups = []
     for s in targets:
         for g in groups:
-            if _norm(g[0]["folder"]) == _norm(s["folder"]):
+            if _norm(scan.print_folder(g[0])) == _norm(scan.print_folder(s)):
                 g.append(s)
                 break
         else:
             groups.append([s])
     order = _print_order(spec)
+    done = {}                   # pdf setup -> {number: path} already exported
     for gi, group in enumerate(groups):
         lead = group[0]
         setups = set(s.get("pdf_setup") or u"" for s in group)
@@ -167,14 +168,17 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
                     u", ".join(s["name"] for s in group),
                     lead.get("pdf_setup") or u"Revit defaults"))
         name = issuance_name(spec, settings, lead["name"])
-        folder = os.path.join(lead["folder"], name)
+        home = scan.print_folder(lead)
+        folder = os.path.join(home, name)
         if not os.path.isdir(folder):
             os.makedirs(folder)
         report.issuance_folders.append(folder)
         printed = []
         revs = {}
-        linked = _linked_export(spec, settings, sheets, order, group, folder,
-                                linker, report)
+        setup = lead.get("pdf_setup") or u""
+        earlier = done.get(setup)
+        linked = {} if earlier else _linked_export(
+            spec, settings, sheets, order, group, folder, linker, report)
         for number in order:
             if gi == 0 and not tick(u"Printing {0}".format(number)):
                 break
@@ -192,8 +196,13 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
                                     _values(spec, sheet, lead["name"]),
                                     spec.date) or naming.clean(number)
             try:
-                path = linked.get(number) or \
-                    export(sheet, folder, stem, lead.get("pdf_setup"))
+                if earlier and number in earlier:
+                    # same sheets, same PDF setup: copy, don't re-export
+                    path = os.path.join(folder, stem + u".pdf")
+                    shutil.copy2(earlier[number], path)
+                else:
+                    path = linked.get(number) or \
+                        export(sheet, folder, stem, lead.get("pdf_setup"))
             except Exception as exc:
                 report.failed.append((number, u"{0}".format(exc)))
                 continue
@@ -223,7 +232,9 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
                 for path, msg in res.failed:
                     report.warnings.append(u"{0} left out of the issuance "
                                            u"PDF: {1}".format(path, msg))
-        log = issuelog.load(lead["folder"])
+        if not earlier:
+            done[setup] = dict(printed)
+        log = issuelog.load(home)
         issuelog.add(log, {
             "folder": name, "date": spec.date.strftime("%Y-%m-%d"),
             "time": now.strftime("%H:%M"), "by": user,
@@ -231,7 +242,7 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
             "sets": [s["name"] for s in group], "issue_pdf": issue_pdf,
             "sheets": revs})
         try:
-            issuelog.save(lead["folder"], log)
+            issuelog.save(home, log)
         except Exception as exc:        # .NET errors arrive as SystemError
             report.warnings.append(u"The issuance log couldn't be saved: "
                                    u"{0}".format(exc))
@@ -341,7 +352,7 @@ def _rebuild(s, spec, settings, sheets, merge, now, user=u""):
         return rep
     matcher = naming.SheetMatcher(list(sheets), settings["sheet_file"],
                                   settings.get("exclude"))
-    found = scan.scan(s["folder"], matcher)
+    found = scan.scan_set(s, matcher)
     if found.missing_folder:
         rep.error = u"The sheet folder {0} can't be found.".format(s["folder"])
         return rep
@@ -392,8 +403,13 @@ def _record_changes(rep, master, sheets, spec, now, user, failed):
         elif n not in why:
             why[n] = u"no longer in the schedule"
     rep.diff = changes.compare(old, new, why)
-    what = (u"print: " + spec.description) if spec.numbers else \
-        u"rebuild only"
+    if getattr(spec, "pdf", None):
+        what = u"consultant split: {0} ({1})".format(
+            spec.description, os.path.basename(spec.pdf))
+    elif spec.numbers:
+        what = u"print: " + spec.description
+    else:
+        what = u"rebuild only"
     header = u"{0}  {1}  {2}  ({3} pages)".format(
         now.strftime("%Y-%m-%d %H:%M"), user or u"", what, rep.pages)
     try:

@@ -97,6 +97,7 @@ class SettingsWindow(forms.WPFWindow):
     def _show(self, s):
         self.NameBox.Text = s["name"]
         self.FolderBox.Text = s["folder"]
+        self.PrintFolderBox.Text = s.get("print_folder") or u""
         self.MasterBox.Text = s["master"]
         self.ScheduleBox.SelectedItem = s["schedule"] or None
         self.SetupBox.SelectedItem = s["pdf_setup"] or \
@@ -110,6 +111,8 @@ class SettingsWindow(forms.WPFWindow):
             return
         s["name"] = (self.NameBox.Text or u"").strip()
         s["folder"] = (self.FolderBox.Text or u"").strip().strip(u'"')
+        s["print_folder"] = (self.PrintFolderBox.Text or u"").strip() \
+            .strip(u"\\/")
         s["master"] = (self.MasterBox.Text or u"").strip().strip(u'"')
         s["schedule"] = self.ScheduleBox.SelectedItem or u""
         setup = self.SetupBox.SelectedItem or u""

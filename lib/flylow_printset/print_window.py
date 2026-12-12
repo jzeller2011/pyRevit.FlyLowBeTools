@@ -5,6 +5,7 @@ Modal. Closes with .action set to:
     "print"     print .spec's sheets, then rebuild its sets
     "rebuild"   rebuild .spec's sets only
     "settings"  open Settings, then reopen this window
+    "split"     open the consultant split window
     None        cancelled
 """
 import datetime
@@ -24,7 +25,7 @@ from System.Windows.Threading import DispatcherPriority  # noqa: E402
 
 from pyrevit import forms  # noqa: E402
 
-from flylow_printset import TOOL_NAME, __version__, hints, job, rows as R  # noqa: E402
+from flylow_printset import TOOL_NAME, __version__, hints, job, scan, rows as R  # noqa: E402
 
 XAML = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                     "print_window.xaml")
@@ -84,6 +85,7 @@ class PrintWindow(forms.WPFWindow):
         self.PreviewKeyDown += self.on_window_key
         self.SettingsButton.Click += self.on_settings
         self.RebuildButton.Click += self.on_rebuild
+        self.SplitButton.Click += self.on_split
         self.PrintButton.Click += self.on_print
         self.CancelButton.Click += lambda s, a: self.Close()
         self._refresh_rows()
@@ -102,19 +104,18 @@ class PrintWindow(forms.WPFWindow):
     def _refresh_rows(self):
         ticked = set(r.Number for r in self.rows if r.Print)
         targets = self.targets()
-        scans, logs = {}, {}
+        scans = {}
         notes = []
         for t in targets:
-            res, log = self._scan(t)
-            scans[t], logs[t] = res, log
+            res = self._scan(t)
+            scans[t] = res
             if res.missing_folder:
                 notes.append(u"{0}: its sheet folder can't be found "
                              u"(it'll be created when you print).".format(t))
             if not self.ctx.orders.get(t):
                 notes.append(u"{0}: its schedule lists no sheets, so the "
                              u"master can't be rebuilt.".format(t))
-        self.rows = R.build(self.ctx.sheets, targets, self.ctx.orders,
-                            scans, logs)
+        self.rows = R.build(self.ctx.sheets, targets, self.ctx.orders, scans)
         for r in self.rows:
             r.Print = r.Number in ticked and not r.placeholder
         self.SetsNote.Text = u" ".join(notes) if notes else (
@@ -231,7 +232,8 @@ class PrintWindow(forms.WPFWindow):
         for t in targets:
             s = self.ctx.set_by_name(t)
             name = job.issuance_name(spec, self.ctx.settings, t)
-            path = os.path.join(s["folder"], name) if name else u"(empty name)"
+            path = os.path.join(scan.print_folder(s), name) if name \
+                else u"(empty name)"
             lines.append(u"{0}: sheets go to {1}{2}".format(
                 t, path, u"  (exists: sheets are added to it)"
                 if name and os.path.isdir(path) else u""))
@@ -239,6 +241,10 @@ class PrintWindow(forms.WPFWindow):
 
     def on_settings(self, sender, args):
         self.action = "settings"
+        self.Close()
+
+    def on_split(self, sender, args):
+        self.action = "split"
         self.Close()
 
     def on_rebuild(self, sender, args):

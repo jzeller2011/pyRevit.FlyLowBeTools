@@ -98,6 +98,8 @@
 
         <DockPanel Grid.Row="4" Margin="0,10,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="SplitButton" Content="Split consultant PDF..."
+                        ToolTip="Split a consultant's combined PDF into single sheets (named from its page labels) in the ticked master sets' folders, then rebuild them."/>
                 <Button x:Name="RebuildButton" Content="Rebuild masters only"
                         ToolTip="Print nothing: rebuild the ticked master sets from the PDFs already in their folders. Use after a schedule changes or a consultant's sheets are added."/>
                 <Button x:Name="PrintButton" Content="Print" IsDefault="True" Style="{DynamicResource AccentButton}"

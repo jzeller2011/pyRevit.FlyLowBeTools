@@ -64,7 +64,7 @@ def layout(entries):
     return out
 
 
-def page_labels(title, count):
+def sheet_page_labels(title, count):
     return [title if i == 0 else u"{0} ({1})".format(title, i + 1)
             for i in range(count)]
 
@@ -141,7 +141,7 @@ def _merge_pdfsharp(entries, out_path, bookmarks, labels=True):
                         if new_group or parent is None:
                             parent = out.Outlines.Add(group, first, True)
                         parent.Outlines.Add(title, first, False)
-                page_texts += page_labels(title or u"", src.PageCount)
+                page_texts += sheet_page_labels(title or u"", src.PageCount)
                 result.pages += src.PageCount
             finally:
                 src.Dispose()
@@ -310,7 +310,7 @@ def _merge_pypdf(entries, out_path, bookmarks, labels=True):
     result.dests = len(dests)
     if labels:
         for start, title, count in spans:
-            for i, text in enumerate(page_labels(title, count)):
+            for i, text in enumerate(sheet_page_labels(title, count)):
                 if text:
                     writer.set_page_label(start + i, start + i, prefix=text)
     if result.pages:
@@ -341,6 +341,94 @@ def merge(entries, out_path, bookmarks=True, labels=True):
     if _ironpython():
         return _merge_pdfsharp(entries, out_path, bookmarks, labels)
     return _merge_pypdf(entries, out_path, bookmarks, labels)
+
+
+def labels_from_ranges(count, ranges):
+    """Page labels for `count` pages from /PageLabels ranges
+    [(first page index, prefix, style, start)], style one of D R r A a
+    or None (prefix only). Pages before the first range: '1', '2'..."""
+    ranges = sorted(ranges, key=lambda r: r[0])
+    out = []
+    for i in range(count):
+        current = None
+        for r in ranges:
+            if r[0] <= i:
+                current = r
+        if current is None:
+            out.append(u"{0}".format(i + 1))
+            continue
+        first, prefix, style, start = current
+        n = (start or 1) + i - first
+        out.append((prefix or u"") + _styled(n, style))
+    return out
+
+
+def _styled(n, style):
+    if not style:
+        return u""
+    if style == u"D":
+        return u"{0}".format(n)
+    if style in (u"R", u"r"):
+        text = _roman(n)
+        return text if style == u"R" else text.lower()
+    if style in (u"A", u"a"):
+        letter = chr(ord("A") + (n - 1) % 26) * ((n - 1) // 26 + 1)
+        return letter if style == u"A" else letter.lower()
+    return u""
+
+
+def _roman(n):
+    out = u""
+    for value, numeral in ((1000, u"M"), (900, u"CM"), (500, u"D"),
+                           (400, u"CD"), (100, u"C"), (90, u"XC"),
+                           (50, u"L"), (40, u"XL"), (10, u"X"), (9, u"IX"),
+                           (5, u"V"), (4, u"IV"), (1, u"I")):
+        while n >= value:
+            out += numeral
+            n -= value
+    return out
+
+
+def _ranges_pdfsharp(doc):
+    root = doc.Internals.Catalog.Elements.GetDictionary("/PageLabels")
+    ranges = []
+
+    def walk(node, depth=0):
+        if node is None or depth > 20:
+            return
+        nums = node.Elements.GetArray("/Nums")
+        if nums is not None:
+            for i in range(0, nums.Elements.Count - 1, 2):
+                first = nums.Elements.GetInteger(i)
+                d = nums.Elements.GetDictionary(i + 1)
+                if d is None:
+                    continue
+                style = d.Elements.GetName("/S") or u""
+                ranges.append((first, d.Elements.GetString("/P") or u"",
+                               style.lstrip(u"/") or None,
+                               d.Elements.GetInteger("/St") or 1))
+        kids = node.Elements.GetArray("/Kids")
+        if kids is not None:
+            for i in range(kids.Elements.Count):
+                walk(kids.Elements.GetDictionary(i), depth + 1)
+    walk(root)
+    return ranges
+
+
+def page_labels(path):
+    """Each page's label (the page "number" a viewer shows), e.g.
+    'S101 - Structural Plans', or '1', '2'... when the PDF has none."""
+    if _ironpython():
+        _load_pdfsharp()
+        from PdfSharp.Pdf.IO import PdfReader, PdfDocumentOpenMode
+        doc = PdfReader.Open(path, PdfDocumentOpenMode.Import)
+        try:
+            return labels_from_ranges(doc.PageCount, _ranges_pdfsharp(doc))
+        finally:
+            doc.Dispose()
+    from pypdf import PdfReader
+    reader = PdfReader(path)
+    return list(reader.page_labels)
 
 
 def split(path, wanted):

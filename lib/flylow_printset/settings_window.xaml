@@ -54,15 +54,19 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <TextBlock Grid.Row="0" Text="Name:" VerticalAlignment="Center" Margin="0,0,8,6"/>
                         <TextBox x:Name="NameBox" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Padding="4,2" Margin="0,0,0,6"
                                  ToolTip="Shown in the print window, e.g. Contract Documents."/>
-                        <TextBlock Grid.Row="1" Text="Sheet folder:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+                        <TextBlock Grid.Row="1" Text="Package / sheet folder:" VerticalAlignment="Center" Margin="0,0,8,6"/>
                         <TextBox x:Name="FolderBox" Grid.Row="1" Grid.Column="1" Padding="4,2" Margin="0,0,0,6"
                                  ToolTip="Where this set's issuance folders go, e.g. \\server\Projects\2417\Issued\CDs. Each print makes a sub-folder here."/>
                         <Button x:Name="FolderButton" Grid.Row="1" Grid.Column="2" Content="Browse..." Margin="6,0,0,6"
                                 ToolTip="Pick the sheet folder."/>
+                        <TextBlock Grid.Row="6" Text="Revit prints go to:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+                        <TextBox x:Name="PrintFolderBox" Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2" Padding="4,2" Margin="0,0,0,6"
+                                 ToolTip="For an Assembled Package with discipline folders (Architectural, Civil, Interiors, MEP, Structural): the discipline folder Revit prints go into, e.g. Architectural. Every discipline folder is read for the master. Leave empty when issuance folders sit straight in the sheet folder."/>
                         <TextBlock Grid.Row="2" Text="Master PDF:" VerticalAlignment="Center" Margin="0,0,8,6"/>
                         <TextBox x:Name="MasterBox" Grid.Row="2" Grid.Column="1" Padding="4,2" Margin="0,0,0,6"
                                  ToolTip="The current-set PDF this tool rebuilds, any folder and name, e.g. \\server\...\2417 CDs - Current.pdf"/>

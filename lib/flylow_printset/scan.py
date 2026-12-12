@@ -37,9 +37,10 @@ DATE_PATTERNS = (
 
 
 class Found(object):
-    __slots__ = ("path", "number", "issuance", "date", "mtime")
+    __slots__ = ("path", "number", "issuance", "date", "mtime", "source")
 
-    def __init__(self, path, number, issuance, date, mtime):
+    def __init__(self, path, number, issuance, date, mtime, source=u""):
+        self.source = source          # folder holding the issuance folder
         self.path = path
         self.number = number
         self.issuance = issuance      # issuance folder name
@@ -62,6 +63,12 @@ class ScanResult(object):
         self.excluded = []        # PDFs skipped by an exclude pattern
         self.issuances = []       # (name, date) newest first
         self.missing_folder = False
+        self.logs = {}            # norm(source folder) -> issuance log
+
+    def log_entry(self, found):
+        """The issuance log entry a Found was printed under, or {}."""
+        log = self.logs.get(norm(found.source)) or {}
+        return issuelog.by_folder(log).get(found.issuance.lower()) or {}
 
     def latest(self, number):
         found = self.prints.get(number)
@@ -110,6 +117,7 @@ def scan(folder, matcher, log=None):
         result.missing_folder = True
         return result
     log = log if log is not None else issuelog.load(folder)
+    result.logs[norm(folder)] = log
     logged = issuelog.by_folder(log)
     ours = issuelog.issue_pdfs(log)
     for name in names:
@@ -139,8 +147,61 @@ def scan(folder, matcher, log=None):
                 result.unmatched.append(path)
                 continue
             result.prints.setdefault(number, []).append(
-                Found(path, number, name, date, mtime))
+                Found(path, number, name, date, mtime, folder))
     for found in result.prints.values():
         found.sort(key=lambda x: x.rank, reverse=True)
     result.issuances.sort(key=lambda x: x[1], reverse=True)
     return result
+
+
+def norm(path):
+    return os.path.normcase(os.path.normpath(path or u""))
+
+
+def source_folders(s):
+    """Folders whose sub-folders are issuances, for a master set `s`.
+
+    Plain layout ("print_folder" empty): the set folder itself.
+    Package layout ("print_folder" = e.g. "Architectural"): every
+    sub-folder of the set folder is a discipline folder (Architectural,
+    Civil, Interiors, MEP, Structural...), each holding issuance folders.
+    Revit prints go to print_folder; consultants' sheets to theirs."""
+    root = s.get("folder") or u""
+    sub = (s.get("print_folder") or u"").strip()
+    if not sub:
+        return [root]
+    found = [os.path.join(root, n) for n in (issuance_folders(root) or [])]
+    mine = os.path.join(root, sub)
+    if norm(mine) not in set(norm(f) for f in found):
+        found.append(mine)
+    return found
+
+
+def print_folder(s):
+    """Where Revit prints for set `s` go (issuance folders inside it)."""
+    sub = (s.get("print_folder") or u"").strip()
+    return os.path.join(s.get("folder") or u"", sub) if sub \
+        else (s.get("folder") or u"")
+
+
+def scan_set(s, matcher):
+    """scan() every source folder of a set and combine the results."""
+    total = ScanResult()
+    folders = source_folders(s)
+    if not os.path.isdir(s.get("folder") or u""):
+        total.missing_folder = True
+        return total
+    for folder in folders:
+        if not os.path.isdir(folder):
+            continue
+        part = scan(folder, matcher)
+        total.logs.update(part.logs)
+        total.unmatched += part.unmatched
+        total.excluded += part.excluded
+        total.issuances += part.issuances
+        for number, found in part.prints.items():
+            total.prints.setdefault(number, []).extend(found)
+    for found in total.prints.values():
+        found.sort(key=lambda x: x.rank, reverse=True)
+    total.issuances.sort(key=lambda x: x[1], reverse=True)
+    return total

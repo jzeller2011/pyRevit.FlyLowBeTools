@@ -12,7 +12,7 @@ Status of a sheet, judged against the master sets ticked at the top:
     Placeholder     a placeholder sheet: can't be printed from Revit;
                     its PDF comes from a consultant
 """
-from flylow_printset import issuelog, naming
+from flylow_printset import naming
 
 NOT_PRINTED = u"Not printed"
 REVISED = u"Revised since"
@@ -37,11 +37,10 @@ class Row(object):
         self.revision_ids = getattr(sheet, "revision_ids", set())
 
 
-def build(sheets, targets, orders, scans, logs):
+def build(sheets, targets, orders, scans, logs=None):
     """sheets: number -> sheet; targets: set names; orders: set name ->
-    numbers; scans: set name -> scan.ScanResult; logs: set name -> log."""
-    logged = dict((t, issuelog.by_folder(logs.get(t) or {}))
-                  for t in targets)
+    numbers; scans: set name -> scan.ScanResult (which carries its
+    folders' issuance logs). `logs` is no longer needed."""
     rows = []
     for number in sorted(sheets, key=naming.natural_key):
         sheet = sheets[number]
@@ -62,7 +61,7 @@ def build(sheets, targets, orders, scans, logs):
         elif newest is None:
             row.Status = NOT_PRINTED
         else:
-            entry = logged[newest_set].get(newest.issuance.lower()) or {}
+            entry = scans[newest_set].log_entry(newest)
             was = (entry.get("sheets") or {}).get(number)
             if was is None:
                 row.Status = PRINTED

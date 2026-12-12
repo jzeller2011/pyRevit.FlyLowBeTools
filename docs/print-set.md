@@ -1,4 +1,4 @@
-# Print Set (v0.3)
+# Print Set (v0.4)
 
 **FlyLowBeTools → Sheets → Print Set.** Prints sheets for an issuance, one PDF per sheet, into that issuance's own folder. It then rebuilds one or more **master sets**, such as "Contract Documents" or "Client Presentation". Each master always holds the newest PDF of every sheet in its Sheet List schedule, in the schedule's order, with a bookmark per sheet.
 
@@ -6,6 +6,28 @@
 - **Shift-click**, or **Settings...** in the window: opens the master sets and name patterns. The first run opens Settings first.
 
 **Status:** v0.1.1 tested in Revit 2025 by Jim (2026-12-12), and all of the test steps below passed. The v0.2 additions are tested in CPython only.
+
+## v0.4 (2026-12-12): Assembled Packages and consultant splits
+
+**The office template (Jim):**
+
+```
+<Assembled Package>\           one master set each (e.g. CDs, DD, Permit)
+    Architectural\<DATE - DESCRIPTION>\Compiled Print Set.pdf, [SHEET NUMBER] - [SHEET NAME].pdf
+    Civil\  Interiors\  MEP\  Structural\      the same inside
+```
+
+- **Package layout.** A master set's folder can now be the package. A new setting, *Revit prints go to*, names the discipline folder for Revit prints (e.g. `Architectural`). Every discipline folder in the package is then read when the master is rebuilt. Leave it empty for the old layout, with issuance folders straight in the set folder. Each discipline folder keeps its own issuance log, so the same "DATE - DESCRIPTION" in two disciplines doesn't get mixed up.
+- **Several masters, one export.** Each master still gets its own issuance folder and its own copy of the sheets. Masters with the same PDF setup now get **copies** of the files exported for the first one, instead of a second export.
+- **Split consultant PDF...** (in the print window):
+  1. Pick a consultant's combined PDF. Each page becomes one sheet file, named from its **page label** (e.g. `S101 - Structural Plans`). A label that is only a number gets the sheet's name from the model.
+  2. File names can be edited in the list. Clearing one skips that page, such as a cover letter.
+  3. Tick the master sets, and pick the discipline folder. It's guessed from the sheet numbers: S goes to Structural, and M, E, P, FP and T go to a folder with "MEP" in its name.
+  4. Type the description and date.
+
+  The pages are written to `<package>\<discipline>\<date - description>\`, plus a copy of the whole PDF named by the Issuance PDF pattern (e.g. `Compiled Print Set.pdf`), which is never read as a sheet. Those masters are then rebuilt, and the change summary says "consultant split".
+- **Pages that don't match a model sheet** are still saved, but they're listed as left out of the master. Add a placeholder sheet to the schedule to bring a consultant sheet into the master.
+- **Untested in Revit:** reading page labels through PDFsharp and the split window. In CPython, labels and splitting are tested with a Bluebeam-style labelled PDF.
 
 ## v0.3 (2026-12-12): sheet-to-sheet links work in the master
 
@@ -88,7 +110,7 @@ Settings are kept **in the model** (Extensible Storage on Project Information), 
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Master sets** (any number) | one, "Contract Documents" | Each has a name, a sheet folder, a master PDF path, a Sheet List schedule, a PDF setup, and bookmarks on or off. |
+| **Master sets** (any number) | one, "Contract Documents" | Each has a name, a package/sheet folder, *Revit prints go to* (discipline folder, for the package layout), a master PDF path, a Sheet List schedule, a PDF setup, and bookmarks on or off. |
 | Issuance folder | `{date} {description}` | e.g. `2026-12-11 Bulletin 2` |
 | Sheet file | `{number} - {name}` | Must contain `{number}`. |
 | Issuance PDF | `{project} {description} {date}` | Leave it empty to never make one. |
@@ -142,12 +164,13 @@ pyRevit runs this in IronPython, so joining PDFs needs a .NET library. The tool 
 | `lib/flylow_printset/job.py` | One print and rebuild run, with export and merge passed in (tested) |
 | `lib/flylow_printset/pdf_ops.py` | Merge, nested bookmarks, page labels: PDFsharp in Revit, pypdf in tests (pypdf path tested) |
 | `lib/flylow_printset/disciplines.py` | Sheet number to discipline name (tested) |
+| `lib/flylow_printset/consultant.py`, `split_window.*` | Split a consultant's PDF by page labels into package discipline folders (logic tested) |
 | `lib/flylow_printset/changes.py` | Added, removed, revised and moved between rebuilds; Changes.txt (tested) |
 | `lib/flylow_printset/revit_data.py` | Sheets, revisions, sheet sets, schedules, PDF setups, export (Revit, untested) |
 | `lib/flylow_printset/storage.py` | Settings in the model (Revit, untested) |
 | `lib/flylow_printset/app.py`, `print_window.*`, `settings_window.*` | Entry point and windows (Revit, untested) |
 | `dev/make_print_set_icon.py` | Icon generator |
-| `tests/print_set/` | 44 tests |
+| `tests/print_set/` | 48 tests |
 
 ## Testing in Revit 2025
 

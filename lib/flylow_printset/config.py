@@ -13,7 +13,8 @@ One JSON document per project (stored in the model by storage.py):
      "disciplines": "A=Architectural; S=Structural; ...",
      "links": "referenced",
      "sets": [{"name": "Contract Documents",
-               "folder": "\\\\server\\2417\\Issued\\CDs",
+               "folder": "\\\\server\\2417\\Assembled Packages\\CDs",
+               "print_folder": "Architectural",
                "master": "\\\\server\\2417\\Issued\\2417 CDs - Current.pdf",
                "schedule": "Sheet Index - CDs",
                "pdf_setup": "Half Size B&W",
@@ -50,6 +51,7 @@ LINK_MODES = (u"referenced", u"set", u"off")
 SET_DEFAULTS = {
     "name": u"",
     "folder": u"",
+    "print_folder": u"",          # "" = issuances directly in folder
     "master": u"",
     "schedule": u"",
     "pdf_setup": u"",

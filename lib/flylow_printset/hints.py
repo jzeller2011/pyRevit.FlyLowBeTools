@@ -13,3 +13,10 @@ PRINT_KEYS = u"\n".join([
 TOKENS_HELP = (u"Tokens: {number} {name} {rev} {revdate} {revdesc} {date} "
                u"{description} {project} {projectname} {set}. A date can "
                u"take a format: {date:%Y%m%d}.")
+
+SPLIT_HINT = u"Edit a file name to fix it, clear it to skip the page  ·  Ctrl+Enter split  ·  Esc close"
+SPLIT_KEYS = u"\n".join([
+    u"F2 or double-click  edit a file name",
+    u"Ctrl+Enter  split and rebuild",
+    u"Esc  close without splitting",
+])
