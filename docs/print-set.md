@@ -1,4 +1,4 @@
-# Print Set (v0.7)
+# Print Set (v0.7.1)
 
 **FlyLowBeTools → Sheets → Print Set.** Prints sheets for an issuance, one PDF per sheet, into that issuance's own folder. It then rebuilds one or more **master sets**, such as "Contract Documents" or "Client Presentation". Each master always holds the newest PDF of every sheet in its Sheet List schedule, in the schedule's order, with a bookmark per sheet.
 
@@ -6,6 +6,13 @@
 - **Shift-click**, or **Settings...** in the window: opens the master sets and name patterns. The first run opens Settings first.
 
 **Status:** v0.1 to v0.4 tested in Revit 2025 by Jim (2026-12-12). The v0.5 run window and multi-select ticking are tested in CPython only (timing and click logic).
+
+## v0.7.1 (2026-12-14): office date format, consultant file names
+
+- **Date format (Settings > Date format):** how `{date}` is written in folder and file names. The default is now the office standard **YYYYMMDD** (20261214); YYYY-MM-DD, YYMMDD, YYYY.MM.DD and MM-DD-YYYY are offered. A pattern can still set its own (`{date:%Y-%m-%d}`). The date boxes in the Export PDF and split windows show this format and accept it, YYYY-MM-DD or YYYYMMDD.
+- **Existing projects switch to YYYYMMDD** for new issuances. Older YYYY-MM-DD folders are still read and dated correctly.
+- **No date in a name:** leave `{date}` out of the Issuance folder or Issuance PDF pattern.
+- **Consultant splits keep the consultant's file name** for the copy of their whole PDF, so it can be matched with what they sent. Tick *Rename it by the Issuance PDF pattern* to name it like your own issuance PDFs instead. The sheet files are named from the consultant's page labels, with no date, as before.
 
 ## v0.7 (2026-12-12): sheet selections, Export PDF, Revit dialogs
 

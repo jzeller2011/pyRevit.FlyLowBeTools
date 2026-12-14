@@ -81,8 +81,8 @@ def test_revit_prints_go_to_print_folder_and_copy_for_second_set(env):
     rep = job.run(spec, settings, SHEETS, export, pdf_ops.merge)
     assert rep.blocked == []
     assert rep.issuance_folders == [
-        os.path.join(root, u"CDs", u"Architectural", u"2026-12-12 - IFP"),
-        os.path.join(root, u"DD", u"2026-12-12 - IFP")]
+        os.path.join(root, u"CDs", u"Architectural", u"20261212 - IFP"),
+        os.path.join(root, u"DD", u"20261212 - IFP")]
     assert exported == [u"A101"]                  # second set: copied
     for f in rep.issuance_folders:
         assert sorted(os.listdir(f)) == [u"A101 - Floor Plans.pdf",
@@ -113,10 +113,11 @@ def test_consultant_split_into_discipline_folder_and_rebuild(env, make_pdf):
     rows[3].FileName = u""                         # drop the cover letter
     spec = consultant.SplitSpec(pdf, [u"CDs"], rows, u"SE Bulletin 1", DAY,
                                 u"Structural", True, {u"CDs": ORDER})
+    spec.copy_name = u"pattern"            # named like our issuance PDFs
     rep = consultant.run(spec, settings, SHEETS, pdf_ops.split,
                          pdf_ops.merge)
     folder = os.path.join(root, u"CDs", u"Structural",
-                          u"2026-12-12 - SE Bulletin 1")
+                          u"20261212 - SE Bulletin 1")
     assert rep.blocked == [] and rep.issuance_folders == [folder]
     assert sorted(os.listdir(folder)) == [
         u"Compiled Print Set.pdf", u"M101 - Mechanical Plans.pdf",

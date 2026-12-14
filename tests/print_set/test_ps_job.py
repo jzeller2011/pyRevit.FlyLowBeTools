@@ -77,14 +77,14 @@ def test_print_and_rebuild(setup, make_pdf):
     rep = job.run(_spec(), settings, SHEETS, export, pdf_ops.merge,
                   lambda d, t, x: steps.append((d, t)), user=u"jim", now=NOW)
     assert rep.blocked == [] and not rep.stopped
-    folder = os.path.join(root, u"CDs", u"2026-12-11 Bulletin 2")
+    folder = os.path.join(root, u"CDs", u"20261211 Bulletin 2")
     assert rep.issuance_folders == [folder]
     # schedule order, placeholder skipped
     assert [n for n, _ in rep.printed] == [u"G0.01", u"A2.01"]
     assert rep.placeholders == [u"S2.01"]
     assert os.path.isfile(os.path.join(folder, u"A2.01 - Plan L2.pdf"))
     assert rep.issue_pdfs == [os.path.join(folder,
-                                           u"2417 Bulletin 2 2026-12-11.pdf")]
+                                           u"2417 Bulletin 2 20261211.pdf")]
     sr = rep.sets[0]
     assert sr.error == u"" and sr.pages == 4
     assert [p.number for p in sr.plan.pages] == ORDER

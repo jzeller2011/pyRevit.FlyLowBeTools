@@ -87,7 +87,8 @@ def preflight(spec, settings):
             reasons.append(u"“{0}” has no sheet folder.".format(name))
     if spec.numbers and not naming.file_name(
             settings["issuance_folder"],
-            _values(spec, None, u""), spec.date):
+            _values(spec, None, u""), spec.date,
+        settings.get("date_format")):
         reasons.append(u"The issuance folder name comes out empty: type a "
                        u"description, or change the pattern in Settings.")
     return reasons
@@ -95,7 +96,8 @@ def preflight(spec, settings):
 
 def issuance_name(spec, settings, set_name=u""):
     return naming.file_name(settings["issuance_folder"],
-                            _values(spec, None, set_name), spec.date)
+                            _values(spec, None, set_name), spec.date,
+        settings.get("date_format"))
 
 
 class Linker(object):
@@ -200,7 +202,8 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
                 continue
             stem = naming.file_name(settings["sheet_file"],
                                     _values(spec, sheet, lead["name"]),
-                                    spec.date) or naming.clean(number)
+                                    spec.date,
+        settings.get("date_format")) or naming.clean(number)
             T = report.timer
             try:
                 if earlier and number in earlier:
@@ -226,7 +229,8 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
                                            u"").strip():
             issue_name = naming.file_name(settings["issue_pdf"],
                                           _values(spec, None, lead["name"]),
-                                          spec.date)
+                                          spec.date,
+        settings.get("date_format"))
             if issue_name:
                 issue_pdf = issue_name + u".pdf"
                 out = os.path.join(folder, issue_pdf)
@@ -323,7 +327,8 @@ def _linked_export(spec, settings, sheets, order, group, folder, linker,
         for i, n in enumerate(ticked):
             stem = naming.file_name(settings["sheet_file"],
                                     _values(spec, sheets[n], lead["name"]),
-                                    spec.date) or naming.clean(n)
+                                    spec.date,
+        settings.get("date_format")) or naming.clean(n)
             out[n] = os.path.join(folder, stem + u".pdf")
             jobs.append((i, out[n]))
         split = linker.split

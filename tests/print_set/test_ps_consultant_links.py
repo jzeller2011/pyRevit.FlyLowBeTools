@@ -117,6 +117,8 @@ def test_split_repoints_links_and_master_resolves_them(tmp_path, make_pdf):
     assert rep.relinked == (4, 4)
 
     folder = rep.issuance_folders[0]
+    # the whole-PDF copy keeps the consultant's own name by default
+    assert os.path.isfile(os.path.join(folder, u"from SE.pdf"))
     single = _links(os.path.join(folder, u"S101 - Foundation Plan.pdf"))
     assert [d for _, d, _ in single] == [u"Sheet S300", u"Sheet S500"]
 

@@ -26,7 +26,7 @@ from System.Windows.Threading import DispatcherPriority  # noqa: E402
 
 from pyrevit import forms  # noqa: E402
 
-from flylow_printset import TOOL_NAME, __version__, hints, job, placing, scan, rows as R  # noqa: E402
+from flylow_printset import TOOL_NAME, __version__, hints, job, naming, placing, scan, rows as R  # noqa: E402
 
 XAML = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                     "print_window.xaml")
@@ -58,7 +58,9 @@ class PrintWindow(forms.WPFWindow):
         self._anchor = None         # last tick box clicked (Shift+click)
         self.HintText.Text = hints.PRINT_HINT
         self.HelpMark.ToolTip = hints.PRINT_KEYS
-        self.DateBox.Text = datetime.date.today().strftime("%Y-%m-%d")
+        self._date_format = ctx.settings.get("date_format")
+        self.DateBox.Text = naming.show_date(datetime.date.today(),
+                                             self._date_format)
         self.IssuePdfBox.IsChecked = bool(
             (ctx.settings.get("issue_pdf") or u"").strip())
         self.IssuePdfBox.IsEnabled = self.IssuePdfBox.IsChecked
@@ -194,9 +196,10 @@ class PrintWindow(forms.WPFWindow):
         if not targets:
             self.HintText.Text = u"Tick at least one master set first."
             return None
-        date = _parse_date(self.DateBox.Text)
+        date = naming.parse_date(self.DateBox.Text, self._date_format)
         if date is None:
-            self.HintText.Text = u"Type the date as YYYY-MM-DD."
+            self.HintText.Text = u"Type the date as {0}.".format(
+                naming.show_date(datetime.date.today(), self._date_format))
             return None
         numbers = [r.Number for r in self.rows if r.Print] \
             if with_sheets else []
@@ -334,7 +337,7 @@ class PrintWindow(forms.WPFWindow):
 
     def on_issuance_changed(self, sender, args):
         targets = self.targets()
-        date = _parse_date(self.DateBox.Text)
+        date = naming.parse_date(self.DateBox.Text, self._date_format)
         if not targets or date is None:
             self.FolderText.Text = u""
             return
@@ -375,14 +378,6 @@ class PrintWindow(forms.WPFWindow):
             return
         self.spec, self.action = spec, "print"
         self.Close()
-
-
-def _parse_date(text):
-    try:
-        return datetime.datetime.strptime((text or u"").strip(),
-                                          "%Y-%m-%d").date()
-    except ValueError:
-        return None
 
 
 def _ancestor(element, kind):

@@ -104,11 +104,12 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <TextBlock Grid.ColumnSpan="2" Text="Names and bookmarks" Style="{DynamicResource Heading}"/>
                     <TextBlock Grid.Row="1" Text="Issuance folder:" VerticalAlignment="Center" Margin="0,0,8,6"/>
                     <TextBox x:Name="IssuanceBox" Grid.Row="1" Grid.Column="1" Padding="4,2" Margin="0,0,0,6"
-                             ToolTip="Name of each issuance's folder, e.g. {date} {description} gives 2026-12-11 Bulletin 2."/>
+                             ToolTip="Name of each issuance's folder, e.g. {date} {description} gives 20261211 Bulletin 2. Leave {date} out to have no date in the name."/>
                     <TextBlock Grid.Row="2" Text="Sheet file:" VerticalAlignment="Center" Margin="0,0,8,6"/>
                     <TextBox x:Name="SheetFileBox" Grid.Row="2" Grid.Column="1" Padding="4,2" Margin="0,0,0,6"
                              ToolTip="Name of each sheet's PDF. Must contain {number}: files are matched to sheets by name, so consultants' sheets named the same way are picked up too."/>
@@ -131,7 +132,10 @@
                     <TextBlock Grid.Row="8" Text="Sheet links:" VerticalAlignment="Center" Margin="0,0,8,6"/>
                     <ComboBox x:Name="LinksBox" Grid.Row="8" Grid.Column="1" Margin="0,0,0,6"
                               ToolTip="Revit only writes a callout or section link when the sheet it points to is in the same export. So printed sheets are exported together with the sheets they point to (which are not saved), and the master's links work."/>
-                    <TextBlock x:Name="TokensText" Grid.Row="9" Grid.ColumnSpan="2" Style="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                    <TextBlock Grid.Row="9" Text="Date format:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+                    <ComboBox x:Name="DateFormatBox" Grid.Row="9" Grid.Column="1" Width="220" HorizontalAlignment="Left" Margin="0,0,0,6"
+                              ToolTip="How {date} is written in folder and file names, and how dates are typed in the Export PDF and split windows. A pattern can still give its own, e.g. {date:%Y-%m-%d}."/>
+                    <TextBlock x:Name="TokensText" Grid.Row="10" Grid.ColumnSpan="2" Style="{DynamicResource Muted}" TextWrapping="Wrap"/>
                 </Grid>
             </Border>
         </Grid>

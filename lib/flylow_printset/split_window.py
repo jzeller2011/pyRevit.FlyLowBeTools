@@ -18,7 +18,7 @@ from System.Windows.Interop import WindowInteropHelper  # noqa: E402
 from pyrevit import forms  # noqa: E402
 
 from flylow_printset import (TOOL_NAME, config, consultant, hints, placing,  # noqa: E402
-                             job, pdf_ops)
+                             job, naming, pdf_ops)
 
 XAML = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                     "split_window.xaml")
@@ -45,7 +45,9 @@ class SplitWindow(forms.WPFWindow):
         self._boxes = []
         self.HintText.Text = hints.SPLIT_HINT
         self.HelpMark.ToolTip = hints.SPLIT_KEYS
-        self.DateBox.Text = datetime.date.today().strftime("%Y-%m-%d")
+        self._date_format = ctx.settings.get("date_format")
+        self.DateBox.Text = naming.show_date(datetime.date.today(),
+                                             self._date_format)
         chosen = set(chosen_sets or [])
         for s in ctx.settings["sets"]:
             box = CheckBox()
@@ -135,16 +137,18 @@ class SplitWindow(forms.WPFWindow):
             return say(u"Pick the consultant's PDF first.")
         if not self.targets():
             return say(u"Tick at least one master set.")
-        try:
-            date = datetime.datetime.strptime(
-                (self.DateBox.Text or u"").strip(), "%Y-%m-%d").date()
-        except ValueError:
-            return say(u"Type the date as YYYY-MM-DD.")
-        return consultant.SplitSpec(
+        date = naming.parse_date(self.DateBox.Text, self._date_format)
+        if date is None:
+            return say(u"Type the date as {0}.".format(naming.show_date(
+                datetime.date.today(), self._date_format)))
+        spec = consultant.SplitSpec(
             self.PdfBox.Text, self.targets(), self.rows,
             (self.DescriptionBox.Text or u"").strip(), date,
             (self.FolderBox.Text or u"").strip(),
             bool(self.KeepBox.IsChecked), self.ctx.orders, self.ctx.project)
+        spec.copy_name = u"pattern" if self.PatternNameBox.IsChecked \
+            else u"original"
+        return spec
 
     def on_key(self, sender, args):
         if Keyboard.Modifiers == ModifierKeys.Control and \

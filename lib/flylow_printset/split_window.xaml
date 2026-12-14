@@ -77,9 +77,14 @@
                 <TextBlock Grid.Column="2" Text="Date:" VerticalAlignment="Center" Margin="12,0,8,0"/>
                 <TextBox x:Name="DateBox" Grid.Column="3" Padding="4,2"
                          ToolTip="Issue date, as YYYY-MM-DD. Fills {date}."/>
-                <CheckBox x:Name="KeepBox" Grid.Row="1" Grid.ColumnSpan="4" Margin="0,8,0,0" IsChecked="True"
-                          Content="Also copy the consultant's whole PDF into the issuance folder (named by the Issuance PDF pattern)"
-                          ToolTip="Keeps the combined set beside its sheets, e.g. Compiled Print Set.pdf. It's never mistaken for a sheet."/>
+                <StackPanel Grid.Row="1" Grid.ColumnSpan="4" Orientation="Horizontal" Margin="0,8,0,0">
+                    <CheckBox x:Name="KeepBox" IsChecked="True" VerticalAlignment="Center"
+                              Content="Also copy the consultant's whole PDF into the issuance folder"
+                              ToolTip="Keeps the combined set beside its sheets. It's never mistaken for a sheet."/>
+                    <CheckBox x:Name="PatternNameBox" IsChecked="False" Margin="16,0,0,0" VerticalAlignment="Center"
+                              Content="Rename it by the Issuance PDF pattern"
+                              ToolTip="Off: the copy keeps the consultant's own file name, so it can be matched with what they sent. On: it's named like your own issuance PDFs (with the date, if the pattern has {date})."/>
+                </StackPanel>
                 <TextBlock x:Name="FolderText" Grid.Row="2" Grid.ColumnSpan="4" Style="{DynamicResource Muted}"
                            TextWrapping="Wrap" Margin="0,6,0,0"/>
             </Grid>

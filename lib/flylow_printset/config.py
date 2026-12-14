@@ -43,6 +43,7 @@ DEFAULTS = {
     "group_bookmarks": True,
     "disciplines": u"",           # "" = disciplines.DEFAULT
     "links": u"referenced",       # referenced | set | off  (see job.py)
+    "date_format": u"%Y%m%d",     # {date} without its own format (office: YYYYMMDD)
     "sets": [],
 }
 

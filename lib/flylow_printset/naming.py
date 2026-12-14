@@ -27,14 +27,17 @@ TOKENS = (u"number", u"name", u"rev", u"revdate", u"revdesc", u"date",
           u"description", u"project", u"projectname", u"set")
 
 
-def render(pattern, values, today=None):
+def render(pattern, values, today=None, date_format=None):
     """Fill a pattern's tokens. `values` maps token -> text; `today` is a
-    datetime.date used for {date} (and its :format)."""
+    datetime.date used for {date}, in its own :format if it has one,
+    else `date_format` (the project's setting), else YYYY-MM-DD."""
+    default = str(date_format or DATE_FORMAT)
+
     def repl(match):
         key, fmt = match.group(1).lower(), match.group(2)
         if key == u"date" and today is not None:
             try:
-                return _text(today.strftime(str(fmt or DATE_FORMAT)))
+                return _text(today.strftime(str(fmt or default)))
             except Exception:
                 return _text(today.strftime(DATE_FORMAT))
         return _text(values.get(key, u""))
@@ -53,8 +56,36 @@ def clean(name):
     return name
 
 
-def file_name(pattern, values, today=None):
-    return clean(render(pattern, values, today))
+def file_name(pattern, values, today=None, date_format=None):
+    return clean(render(pattern, values, today, date_format))
+
+
+DATE_CHOICES = (                  # (strftime format, label) for Settings
+    ("%Y%m%d", u"YYYYMMDD (20261212)"),
+    ("%Y-%m-%d", u"YYYY-MM-DD (2026-12-12)"),
+    ("%y%m%d", u"YYMMDD (261212)"),
+    ("%Y.%m.%d", u"YYYY.MM.DD (2026.12.12)"),
+    ("%m-%d-%Y", u"MM-DD-YYYY (12-12-2026)"),
+)
+
+
+def show_date(day, date_format=None):
+    return _text(day.strftime(str(date_format or DATE_FORMAT)))
+
+
+def parse_date(text, date_format=None):
+    """A typed date in the project's format, or YYYY-MM-DD, or YYYYMMDD;
+    None when it's none of those."""
+    import datetime
+    text = (text or u"").strip()
+    for fmt in (date_format, "%Y-%m-%d", "%Y%m%d"):
+        if not fmt:
+            continue
+        try:
+            return datetime.datetime.strptime(text, str(fmt)).date()
+        except ValueError:
+            continue
+    return None
 
 
 def pattern_problems(pattern, need_number=False):

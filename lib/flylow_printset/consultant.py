@@ -141,6 +141,7 @@ class SplitSpec(object):
         self.orders = orders or {}
         self.project = project or {}
         self.numbers = []                   # job's rebuild expects this
+        self.copy_name = u"original"        # whole-PDF copy: original | pattern
 
 
 def target_folder(s, spec, settings):
@@ -227,11 +228,13 @@ def run(spec, settings, sheets, split, merge, now=None, user=None,
             report.printed.append((r.number or stem, path))
         issue_pdf = u""
         if spec.keep_original:
-            pattern = (settings.get("issue_pdf") or u"").strip()
+            pattern = (settings.get("issue_pdf") or u"").strip() \
+                if getattr(spec, "copy_name", u"original") == u"pattern" \
+                else u""
             base = naming.file_name(pattern, job._values(
                 job.Spec(spec.sets, [], spec.description, spec.date,
                          project=spec.project), None, s["name"]),
-                spec.date) if pattern else u""
+                spec.date, settings.get("date_format")) if pattern else u""
             issue_pdf = (base or os.path.splitext(
                 os.path.basename(spec.pdf))[0]) + u".pdf"
             try:
