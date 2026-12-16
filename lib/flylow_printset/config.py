@@ -11,7 +11,7 @@ One JSON document per project (stored in the model by storage.py):
      "history_keep": 10,
      "group_bookmarks": true,
      "disciplines": "A=Architectural; S=Structural; ...",
-     "links": "referenced",
+     "links": "text",
      "sets": [{"name": "Contract Documents",
                "folder": "\\\\server\\2417\\Assembled Packages\\CDs",
                "print_folder": "Architectural",
@@ -42,12 +42,12 @@ DEFAULTS = {
     "history_keep": 10,
     "group_bookmarks": True,
     "disciplines": u"",           # "" = disciplines.DEFAULT
-    "links": u"referenced",       # referenced | set | off  (see job.py)
+    "links": u"text",             # text | referenced | set | off  (see job.py)
     "date_format": u"%Y%m%d",     # {date} without its own format (office: YYYYMMDD)
     "sets": [],
 }
 
-LINK_MODES = (u"referenced", u"set", u"off")
+LINK_MODES = (u"text", u"referenced", u"set", u"off")
 
 SET_DEFAULTS = {
     "name": u"",

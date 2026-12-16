@@ -21,8 +21,9 @@ from flylow_printset import TOOL_NAME, config, disciplines, hints, naming  # noq
 
 
 LINK_CHOICES = [
-    (u"referenced", u"Keep links: export with the sheets they point to "
-                    u"(recommended)"),
+    (u"text", u"Link sheet numbers found in the PDFs (fast; recommended)"),
+    (u"referenced", u"Revit's links: export with the sheets they point to "
+                    u"(slower)"),
     (u"set", u"Keep links: export with every sheet in the master "
              u"(slower, catches everything)"),
     (u"off", u"Don't keep links: export each sheet on its own (fastest)"),

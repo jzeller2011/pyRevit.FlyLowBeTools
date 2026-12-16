@@ -88,7 +88,7 @@ def _links(path):
 def env(tmp_path, make_pdf):
     root = str(tmp_path)
     settings = config.normalise({
-        "issue_pdf": u"", "sets": [{
+        "issue_pdf": u"", "links": u"referenced", "sets": [{
             "name": u"CDs", "folder": os.path.join(root, u"CDs"),
             "master": os.path.join(root, u"CDs - Current.pdf"),
             "schedule": u"Index"}]})

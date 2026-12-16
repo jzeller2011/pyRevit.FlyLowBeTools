@@ -1,4 +1,4 @@
-# Print Set (v0.7.1)
+# Print Set (v0.8)
 
 **FlyLowBeTools → Sheets → Print Set.** Prints sheets for an issuance, one PDF per sheet, into that issuance's own folder. It then rebuilds one or more **master sets**, such as "Contract Documents" or "Client Presentation". Each master always holds the newest PDF of every sheet in its Sheet List schedule, in the schedule's order, with a bookmark per sheet.
 
@@ -6,6 +6,19 @@
 - **Shift-click**, or **Settings...** in the window: opens the master sets and name patterns. The first run opens Settings first.
 
 **Status:** v0.1 to v0.4 tested in Revit 2025 by Jim (2026-12-12). The v0.5 run window and multi-select ticking are tested in CPython only (timing and click logic).
+
+## v0.8 (2026-12-16): links from sheet-number text
+
+Exporting extra sheets just so Revit writes links was slow (Jim: a full export took 15 min). Revit always writes a callout's sheet number as text, even when it writes no link (Jim's single-sheet A101 sample has A201 to A204 as words). So:
+
+- **New Links setting, the default for new projects: "Link sheet numbers found in the PDFs".** Each ticked sheet is exported once, on its own. When a master (or issuance PDF) is built, every word on a page that is exactly a sheet number in that master gets a link box to that sheet's page.
+- **Existing projects keep their saved setting.** Pick the new one in Settings > Sheet links.
+- **What gets linked:** callout, section and elevation heads, "SEE A201" in notes, and the sheet index on the cover. Consultant sheets too, from their text, with no re-split. Not the page's own number (title block), not where a Revit link already is, not a different case ("a201").
+- **What doesn't:** level heads and other links whose head shows no sheet number (on Jim's sample, the elevations' L1/L2 heads that Revit links to the plans). Raster PDFs have no text to find. The link box is the sheet number's text plus a margin, not the whole bubble.
+- **Speed:** the words of each sheet PDF are read once and cached in `_history\<master>.words.json`; later rebuilds only read new or changed files. On Jim's 22-sheet sample the whole rebuild with text links took 0.2 s in CPython.
+- **Library:** PdfPig 0.1.16 (Apache 2.0) reads words and positions, in `lib/flylow_printset/bin/pdfpig/`. If it can't load, masters are still built, without text links, and the report says so.
+- **Checked on Jim's samples:** the A101 sheet's four elevation callouts link to A201 to A204, in the same places as Revit's links; 0 unresolved links in the master.
+- **Untested in Revit:** loading PdfPig, and PdfPig's page coordinates (it puts the crop box corner at 0,0; the tool adds Revit's negative corner back, see `pdf_ops._words_pdfpig`). If links land offset from the text, that's the place.
 
 ## v0.7.1 (2026-12-14): office date format, consultant file names
 
@@ -240,10 +253,11 @@ pyRevit runs this in IronPython, so joining PDFs needs a .NET library. The tool 
 | `lib/flylow_printset/revit_data.py` | Sheets, revisions, sheet sets, schedules, PDF setups, export (Revit, untested) |
 | `lib/flylow_printset/storage.py` | Settings in the model (Revit, untested) |
 | `lib/flylow_printset/app.py`, `print_window.*`, `settings_window.*` | Entry point and windows (Revit, untested) |
+| `lib/flylow_printset/textlinks.py` | Links from sheet-number text (tested) |
 | `lib/flylow_printset/timing.py` | Step and sheet timing, run history, comparison (tested) |
 | `lib/flylow_printset/run_window.*` | The live run window (Revit, untested) |
 | `dev/make_print_set_icon.py` | Icon generator |
-| `tests/print_set/` | 78 tests |
+| `tests/print_set/` | 82 tests |
 
 ## Testing in Revit 2025
 

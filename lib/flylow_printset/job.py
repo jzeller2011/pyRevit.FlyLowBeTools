@@ -238,7 +238,8 @@ def _print(spec, settings, sheets, export, merge, targets, report, tick,
                 entries = [(p, _bookmark(sheets, n), _group(table, n),
                             _dest(sheets, n)) for n, p in printed]
                 with report.timer.step(timing.ISSUE_PDF, issue_pdf):
-                    res = merge(entries, files.temp_beside(out), True)
+                    res = _merge(merge, settings, entries,
+                                 files.temp_beside(out), True)
                 if res.pages:
                     try:
                         files.replace(files.temp_beside(out), out)
@@ -278,8 +279,8 @@ def _linked_export(spec, settings, sheets, order, group, folder, linker,
     out the ticked pages into their sheet files. {number: path}, or {}
     (and the caller exports sheet by sheet) when links are off or this
     fails for any reason."""
-    mode = settings.get("links", u"referenced")
-    if mode == u"off" or linker is None or linker.export_many is None:
+    mode = settings.get("links", u"text")
+    if mode in (u"off", u"text") or linker is None or linker.export_many is None:
         return {}
     lead = group[0]
     ticked = [n for n in order if n in sheets and not sheets[n].placeholder]
@@ -400,10 +401,11 @@ def _rebuild(s, spec, settings, sheets, merge, now, user=u"", timer=None):
     table = _groups(settings)
     with T.step(timing.MERGE, u"{0} ({1} sheets)".format(
             s["name"], len(rep.plan.pages))):
-        res = merge([(p.path, p.bookmark, _group(table, p.number),
-                      _dest(sheets, p.number))
-                     for p in rep.plan.pages], tmp, s.get("bookmarks", True))
-    rep.links = res.links
+        res = _merge(merge, settings,
+                     [(p.path, p.bookmark, _group(table, p.number),
+                       _dest(sheets, p.number)) for p in rep.plan.pages],
+                     tmp, s.get("bookmarks", True), master)
+    rep.links = res.links + getattr(res, "text_links", 0)
     rep.failed = res.failed
     if not res.pages:
         rep.error = u"None of the sheet PDFs could be read."
@@ -480,6 +482,20 @@ def _groups(settings):
 
 def _group(table, number):
     return None if table is None else disciplines.discipline(number, table)
+
+
+def _merge(merge, settings, entries, out, bookmarks, master=None):
+    """merge(), finding links from sheet-number text when the Links
+    setting is "text" (words cached beside the master)."""
+    if settings.get("links", u"text") != u"text":
+        return merge(entries, out, bookmarks)
+    from flylow_printset import pdf_ops
+    cache = pdf_ops.WordCache(os.path.join(
+        files.history_dir(master), os.path.splitext(os.path.basename(
+            master))[0] + u".words.json") if master else None)
+    res = merge(entries, out, bookmarks, find_links=True, word_cache=cache)
+    cache.save()
+    return res
 
 
 def _dest(sheets, number):

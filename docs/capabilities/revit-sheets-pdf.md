@@ -17,6 +17,9 @@ What Print Set relies on. Revit 2025 unless noted.
 | A named sheet set is saved by setting `CurrentViewSheetSet.Views` then `Save()` (existing set) or `SaveAs(name)` (new). | Inferred | [Revit API forum, 2015](https://forums.autodesk.com/t5/revit-api-forum/saving-viewsheetsetting-problem-insession-issue/m-p/5742059); run in a transaction here (Untested in 2025) | 2026-12-12 |
 | `PostableCommand.ExportPDF` ("Creates PDF files") exists, so `UIApplication.PostCommand` can open Revit's Export PDF dialog; posted commands run after the current command ends. | Verified (member) / Inferred (timing) | [PostableCommand, 2025](https://rvtdocs.com/2025/f6ccdc1b-6ac3-9c49-d0bb-8a7d1877eab0) | 2026-12-12 |
 | A link is written only when its target sheet is in the same export: single-sheet exports have the sheet's own destination but no links. | Verified | Tested in Revit 2025: Jim's samples, 2026-12-12 | 2026-12-12 |
+| Revit writes a callout or elevation head's sheet number as real text even in a single-sheet export with no links; the page's user space is centred (crop box from about -1512,-1080). | Verified | Jim's A101 sample, read with pypdf 2026-12-16 | 2026-12-16 |
+| Revit's links on elevation sheets come from level heads (L1, L2) that show no sheet number, so links from text can't recreate them. | Verified | Jim's combined sample, A201 page, 2026-12-16 | 2026-12-16 |
+| PdfPig's word positions put the crop box's lower-left corner at 0,0 ("display space"). | Inferred | PdfPig 0.1.16 XML docs, `CropBox.GetVisibleBounds` and `OperationContextHelper.GetInitialMatrix` | 2026-12-16 |
 | Saved PDF setups are `ExportPDFSettings` elements; `FindByName(doc, name)` and `GetOptions()` give their options. | Verified | Confirmed in Revit 2025 by Jim's test of Print Set v0.1.1, 2026-12-12. | 2026-12-11 |
 
 ## Sheets and revisions

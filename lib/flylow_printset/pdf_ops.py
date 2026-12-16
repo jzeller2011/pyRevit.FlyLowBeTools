@@ -35,8 +35,17 @@ link to a sheet-number destination "Sheet S300" (sheet_dest()), worked
 out from the page its old destination lands on. The master gives every
 sheet that name too, beside Revit's "ViewDestination<id>".
 
+Links from sheet-number text (v0.8, Links setting "text"): merge(...,
+find_links=True) looks for sheet numbers in each page's text (PdfPig in
+Revit, pypdf in tests) and adds a link box over each one to that
+sheet's "Sheet <number>" destination; see textlinks.py. Words are
+cached per file (WordCache) so a rebuild only reads new sheet PDFs.
+
 Writes to out_path only; files.replace() swaps it in afterwards.
 """
+import io
+import json
+import math
 import os
 
 BIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), u"bin")
@@ -85,6 +94,7 @@ class MergeResult(object):
         self.failed = []          # (path, message) for files that couldn't be read
         self.links = 0            # sheet-to-sheet links kept
         self.dests = 0            # named destinations written
+        self.text_links = 0       # links added from sheet-number text
 
 
 class PdfLibraryError(Exception):
@@ -109,6 +119,174 @@ def layout(entries):
 def sheet_page_labels(title, count):
     return [title if i == 0 else u"{0} ({1})".format(title, i + 1)
             for i in range(count)]
+
+
+# ----- words on a page (for links from sheet-number text) -----------------------
+
+class WordCache(object):
+    """Sheet-number-like words per PDF file, keyed by path, size and
+    modified time, kept as JSON beside the master (_history folder)."""
+
+    def __init__(self, path=None):
+        self.path = path
+        self.data = {}
+        self.used = set()
+        if path and os.path.isfile(path):
+            try:
+                with io.open(path, encoding="utf-8") as handle:
+                    self.data = json.load(handle) or {}
+            except (IOError, OSError, ValueError):
+                self.data = {}
+
+    @staticmethod
+    def key(path):
+        try:
+            st = os.stat(path)
+            return u"{0}|{1}|{2}".format(os.path.normcase(
+                os.path.abspath(path)), st.st_size, int(st.st_mtime))
+        except OSError:
+            return None
+
+    def get(self, path, read):
+        """Per page [(token, rect)], from the cache or read(path)."""
+        from flylow_printset import textlinks
+        k = self.key(path)
+        if k is not None and k in self.data:
+            self.used.add(k)
+            return [[(t, tuple(r)) for t, r in page] for page in self.data[k]]
+        pages = [textlinks.candidates(words) for words in read(path)]
+        if k is not None:
+            self.data[k] = [[[t, list(r)] for t, r in page] for page in pages]
+            self.used.add(k)
+        return pages
+
+    def save(self):
+        if not self.path:
+            return
+        keep = dict((k, v) for k, v in self.data.items() if k in self.used)
+        try:
+            folder = os.path.dirname(self.path)
+            if folder and not os.path.isdir(folder):
+                os.makedirs(folder)
+            text = json.dumps(keep)
+            with io.open(self.path, "w", encoding="utf-8") as handle:
+                handle.write(text if not isinstance(text, bytes)
+                             else text.decode("utf-8"))
+        except (IOError, OSError):
+            pass
+
+
+def _mul(a, b):
+    """PDF matrix product a x b, matrices as (a, b, c, d, e, f)."""
+    return (a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3],
+            a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3],
+            a[4] * b[0] + a[5] * b[2] + b[4],
+            a[4] * b[1] + a[5] * b[3] + b[5])
+
+
+def _words_pypdf(path):
+    """Per page [(text, x0, y0, x1, y1)] in user space. Box widths are
+    estimated (0.6 em a character): pypdf gives where text starts, not
+    glyph widths. Tests and dev scripts only."""
+    from pypdf import PdfReader
+    reader = PdfReader(path)
+    pages = []
+    for page in reader.pages:
+        words = []
+
+        def visit(text, cm, tm, font, size, words=words):
+            m = _mul(tuple(float(v) for v in tm), tuple(float(v) for v in cm))
+            em = math.hypot(m[0], m[1]) * float(size or 1)
+            if not em:
+                return
+            ux, uy = m[0] / math.hypot(m[0], m[1]), m[1] / math.hypot(m[0], m[1])
+            pos = 0
+            for line in (text or u"").split(u"\n")[:1]:
+                for part in line.split(u" "):
+                    if part:
+                        a = pos * 0.6 * em
+                        b = (pos + len(part)) * 0.6 * em
+                        xs = [m[4] + ux * a, m[4] + ux * b]
+                        ys = [m[5] + uy * a, m[5] + uy * b]
+                        # the glyphs rise 0.8 em off the baseline
+                        xs += [x - uy * 0.8 * em for x in xs]
+                        ys += [y + ux * 0.8 * em for y in ys]
+                        words.append((part, min(xs), min(ys), max(xs),
+                                      max(ys)))
+                    pos += len(part) + 1
+        page.extract_text(visitor_text=visit)
+        pages.append(words)
+    return pages
+
+
+def _load_pdfpig():
+    if "pdfpig" in _loaded:
+        return
+    import clr
+    folder = os.path.join(BIN, u"pdfpig")
+    for name in (u"UglyToad.PdfPig.Core", u"UglyToad.PdfPig.Tokens",
+                 u"UglyToad.PdfPig.Tokenization", u"UglyToad.PdfPig.Fonts",
+                 u"UglyToad.PdfPig"):
+        path = os.path.join(folder, name + u".dll")
+        if not os.path.isfile(path):
+            raise PdfLibraryError(u"{0} is missing.".format(path))
+        clr.AddReferenceToFileAndPath(path)
+    _loaded.append("pdfpig")
+
+
+def _words_pdfpig(path):
+    """Per page [(text, x0, y0, x1, y1)] in user space, from PdfPig 0.1.16
+    (Apache 2.0). PdfPig gives positions with the crop box's lower-left
+    corner at 0,0; Revit sheets have negative user-space corners, so the
+    corner is added back. GUESS (untested in Revit): if a page's words
+    already reach below 0 they're taken as user space as they stand.
+    Rotated pages (/Rotate) are skipped."""
+    _load_pdfpig()
+    from UglyToad.PdfPig import PdfDocument as PigDocument
+    doc = PigDocument.Open(path)
+    pages = []
+    try:
+        for page in doc.GetPages():
+            words = []
+            try:
+                rotation = int(page.Rotation.Value)
+            except Exception:
+                rotation = 0
+            if rotation % 360:
+                pages.append(words)
+                continue
+            raw = []
+            for w in page.GetWords():
+                b = w.BoundingBox
+                raw.append((w.Text, b.Left, b.Bottom, b.Right, b.Top))
+            dx = dy = 0.0
+            try:
+                crop = page.CropBox.Bounds
+                if raw and min(r[1] for r in raw) >= -1 and \
+                        min(r[2] for r in raw) >= -1:
+                    dx, dy = crop.Left, crop.Bottom
+            except Exception:
+                pass
+            for t, x0, y0, x1, y1 in raw:
+                words.append((t, x0 + dx, y0 + dy, x1 + dx, y1 + dy))
+            pages.append(words)
+    finally:
+        doc.Dispose()
+    return pages
+
+
+def page_words(path):
+    """Per page [(text, x0, y0, x1, y1)] in PDF user space."""
+    if _ironpython():
+        return _words_pdfpig(path)
+    return _words_pypdf(path)
+
+
+def _text_plan(entries):
+    """known sheet numbers, and each entry's own number."""
+    from flylow_printset import textlinks
+    owns = [textlinks.own_number(dest_names(e[4])) for e in entries]
+    return set(n for n in owns if n), owns
 
 
 def _ironpython():
@@ -149,7 +327,8 @@ def _load_pdfsharp():
     _loaded.append(System)
 
 
-def _merge_pdfsharp(entries, out_path, bookmarks, labels=True):
+def _merge_pdfsharp(entries, out_path, bookmarks, labels=True,
+                    find_links=False, word_cache=None):
     _load_pdfsharp()
     from PdfSharp.Pdf import (PdfArray, PdfDictionary, PdfDocument,
                               PdfInteger, PdfName, PdfString)
@@ -158,19 +337,39 @@ def _merge_pdfsharp(entries, out_path, bookmarks, labels=True):
     out = PdfDocument()
     page_texts = []
     dests = []                   # (name, PdfPage)
+    plan = layout(entries)
+    known, owns = _text_plan(plan) if find_links else (set(), [])
+    if known:
+        try:
+            _load_pdfpig()
+        except Exception as exc:          # no links from text, still merge
+            result.failed.append((u"PdfPig (finding sheet numbers)",
+                                  _message(exc)))
+            known = set()
+    cache = word_cache or WordCache()
     try:
         parent = None
-        for path, title, group, new_group, dest in layout(entries):
+        for k, (path, title, group, new_group, dest) in enumerate(plan):
             try:
                 src = PdfReader.Open(path, PdfDocumentOpenMode.Import)
             except Exception as exc:
                 result.failed.append((path, _message(exc)))
                 continue
+            cands = []
+            if find_links and known:
+                try:
+                    cands = cache.get(path, page_words)
+                except Exception as exc:
+                    result.failed.append((path, u"sheet numbers couldn't "
+                                          u"be read: " + _message(exc)))
             try:
                 first = None
                 for i in range(src.PageCount):
                     page = out.AddPage(src.Pages[i])
                     result.links += _keep_links(src.Pages[i], page, out)
+                    if i < len(cands) and cands[i]:
+                        result.text_links += _text_links_pdfsharp(
+                            page, out, cands[i], known, owns[k])
                     if first is None:
                         first = page
                 if first is not None:
@@ -220,6 +419,47 @@ def _merge_pdfsharp(entries, out_path, bookmarks, labels=True):
     finally:
         out.Dispose()
     return result
+
+
+def _text_links_pdfsharp(page, out, cands, known, own):
+    from flylow_printset import textlinks
+    from PdfSharp.Pdf import (PdfArray, PdfDictionary, PdfInteger, PdfReal,
+                              PdfString)
+    annots = page.Elements.GetArray("/Annots")
+    taken = []
+    if annots is not None:
+        for i in range(annots.Elements.Count):
+            a = annots.Elements.GetDictionary(i)
+            r = a.Elements.GetArray("/Rect") if a is not None else None
+            if r is not None and r.Elements.Count == 4:
+                v = [r.Elements.GetReal(j) for j in range(4)]
+                taken.append((min(v[0], v[2]), min(v[1], v[3]),
+                              max(v[0], v[2]), max(v[1], v[3])))
+    hits = textlinks.matches(cands, known, own, taken)
+    if not hits:
+        return 0
+    if annots is None:
+        annots = PdfArray(out)
+        page.Elements.SetValue("/Annots", annots)
+    for number, rect in hits:
+        link = PdfDictionary(out)
+        out.Internals.AddObject(link)
+        link.Elements.SetName("/Type", "/Annot")
+        link.Elements.SetName("/Subtype", "/Link")
+        box = PdfArray(out)
+        for v in rect:
+            box.Elements.Add(PdfReal(v))
+        link.Elements.SetValue("/Rect", box)
+        border = PdfArray(out)
+        for _ in range(3):
+            border.Elements.Add(PdfInteger(0))
+        link.Elements.SetValue("/Border", border)
+        go = PdfDictionary(out)
+        go.Elements.SetName("/S", "/GoTo")
+        go.Elements.SetValue("/D", PdfString(sheet_dest(number)))
+        link.Elements.SetValue("/A", go)
+        annots.Elements.Add(link)
+    return len(hits)
 
 
 def _pdf_text(text):
@@ -436,25 +676,33 @@ def page_count_pdfsharp(path):
 
 # ----- pypdf (CPython) ---------------------------------------------------------
 
-def _merge_pypdf(entries, out_path, bookmarks, labels=True):
+def _merge_pypdf(entries, out_path, bookmarks, labels=True,
+                 find_links=False, word_cache=None):
     from pypdf import PdfReader, PdfWriter
     result = MergeResult()
     writer = PdfWriter()
     parent = None
     spans = []
     dests = []
-    for path, title, group, new_group, dest in layout(entries):
+    plan = layout(entries)
+    known, owns = _text_plan(plan) if find_links else (set(), [])
+    cache = word_cache or WordCache()
+    for k, (path, title, group, new_group, dest) in enumerate(plan):
         try:
             reader = PdfReader(path)
             pages = list(reader.pages)
         except Exception as exc:
             result.failed.append((path, _message(exc)))
             continue
+        cands = cache.get(path, page_words) if find_links and known else []
         start = len(writer.pages)
-        for page in pages:
+        for i, page in enumerate(pages):
             added = writer.add_page(page)
             result.links += sum(1 for a in (added.get("/Annots") or [])
                                 if a.get_object().get("/Subtype") == "/Link")
+            if i < len(cands) and cands[i]:
+                result.text_links += _text_links_pypdf(
+                    writer, added, cands[i], known, owns[k])
         if pages:
             for name in dest_names(dest):
                 dests.append((name, start))
@@ -481,6 +729,35 @@ def _merge_pypdf(entries, out_path, bookmarks, labels=True):
         with open(out_path, "wb") as handle:
             writer.write(handle)
     return result
+
+
+def _text_links_pypdf(writer, page, cands, known, own):
+    from pypdf.generic import (ArrayObject, DictionaryObject, FloatObject,
+                               NameObject, NumberObject, TextStringObject)
+    from flylow_printset import textlinks
+    annots = page.get("/Annots")
+    taken = []
+    for a in (annots.get_object() if annots is not None else []):
+        r = [float(v) for v in a.get_object().get("/Rect", [])]
+        if len(r) == 4:
+            taken.append((min(r[0], r[2]), min(r[1], r[3]),
+                          max(r[0], r[2]), max(r[1], r[3])))
+    hits = textlinks.matches(cands, known, own, taken)
+    if not hits:
+        return 0
+    arr = annots.get_object() if annots is not None else ArrayObject()
+    for number, rect in hits:
+        link = DictionaryObject({
+            NameObject("/Type"): NameObject("/Annot"),
+            NameObject("/Subtype"): NameObject("/Link"),
+            NameObject("/Rect"): ArrayObject([FloatObject(v) for v in rect]),
+            NameObject("/Border"): ArrayObject([NumberObject(0)] * 3),
+            NameObject("/A"): DictionaryObject({
+                NameObject("/S"): NameObject("/GoTo"),
+                NameObject("/D"): TextStringObject(sheet_dest(number))})})
+        arr.append(writer._add_object(link))
+    page[NameObject("/Annots")] = arr
+    return len(hits)
 
 
 def _split_pypdf(path, wanted, retarget=None, stats=None):
@@ -533,11 +810,16 @@ def _split_pypdf(path, wanted, retarget=None, stats=None):
 
 # ----- public ------------------------------------------------------------------
 
-def merge(entries, out_path, bookmarks=True, labels=True):
-    """Join `entries` [(pdf path, title[, group])] into out_path."""
+def merge(entries, out_path, bookmarks=True, labels=True, find_links=False,
+          word_cache=None):
+    """Join `entries` [(pdf path, title[, group[, dest]])] into out_path.
+    find_links: add links from sheet-number text (textlinks.py);
+    word_cache: a WordCache, so unchanged files aren't read again."""
     if _ironpython():
-        return _merge_pdfsharp(entries, out_path, bookmarks, labels)
-    return _merge_pypdf(entries, out_path, bookmarks, labels)
+        return _merge_pdfsharp(entries, out_path, bookmarks, labels,
+                               find_links, word_cache)
+    return _merge_pypdf(entries, out_path, bookmarks, labels, find_links,
+                        word_cache)
 
 
 def labels_from_ranges(count, ranges):

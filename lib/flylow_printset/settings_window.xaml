@@ -131,7 +131,7 @@
                              ToolTip="CODE=Name pairs separated by ; e.g. A=Architectural; S=Structural; FP=Fire Protection. The longest code that starts a sheet number wins. Empty = the US National CAD Standard list."/>
                     <TextBlock Grid.Row="8" Text="Sheet links:" VerticalAlignment="Center" Margin="0,0,8,6"/>
                     <ComboBox x:Name="LinksBox" Grid.Row="8" Grid.Column="1" Margin="0,0,0,6"
-                              ToolTip="Revit only writes a callout or section link when the sheet it points to is in the same export. So printed sheets are exported together with the sheets they point to (which are not saved), and the master's links work."/>
+                              ToolTip="Find sheet numbers: every sheet number in a page's text (callout and section heads, notes, the sheet index) links to that sheet in the master. Each sheet is exported once, consultant sheets get links too; level heads, which show no sheet number, don't. Revit's links: Revit only writes a link when the target sheet is in the same export, so sheets are exported together with the sheets they point to (slower)."/>
                     <TextBlock Grid.Row="9" Text="Date format:" VerticalAlignment="Center" Margin="0,0,8,6"/>
                     <ComboBox x:Name="DateFormatBox" Grid.Row="9" Grid.Column="1" Width="220" HorizontalAlignment="Left" Margin="0,0,0,6"
                               ToolTip="How {date} is written in folder and file names, and how dates are typed in the Export PDF and split windows. A pattern can still give its own, e.g. {date:%Y-%m-%d}."/>
